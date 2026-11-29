@@ -166,4 +166,15 @@ void MSXMemoryRule::LoadState(std::istream& stream, int)
 
     stream.read(reinterpret_cast<char*> (m_iMapperSlot), sizeof(m_iMapperSlot));
     stream.read(reinterpret_cast<char*> (m_iMapperSlotAddress), sizeof(m_iMapperSlotAddress));
+
+    int bank_count = m_pCartridge->GetROMBankCount8k();
+
+    for (int i = 0; i < 4; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x2000, bank_count))
+        {
+            m_iMapperSlot[i] &= (bank_count - 1);
+            m_iMapperSlotAddress[i] = m_iMapperSlot[i] * 0x2000;
+        }
+    }
 }

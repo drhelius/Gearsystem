@@ -464,6 +464,8 @@ void Blip_Buffer::load_state( blip_buffer_state_t const& in )
 	clear( false );
 
 	offset_ = in.offset_;
+	if ( (offset_ >> BLIP_BUFFER_ACCURACY) >= (blip_resampled_time_t) (buffer_size_ / 2) )
+		offset_ = 0;
 	reader_accum_ = in.reader_accum_;
 	modified_ = in.modified_;
 	memcpy( buffer_, in.buf, sizeof in.buf );

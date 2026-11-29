@@ -133,4 +133,12 @@ void KoreanMemoryRule::LoadState(std::istream& stream, int)
 
     stream.read(reinterpret_cast<char*> (&m_iMapperSlot2), sizeof(m_iMapperSlot2));
     stream.read(reinterpret_cast<char*> (&m_iMapperSlot2Address), sizeof(m_iMapperSlot2Address));
+
+    int bank_count = m_pCartridge->GetROMBankCount();
+
+    if (!IsValidPageAddress(m_iMapperSlot2Address, 0x4000, bank_count))
+    {
+        m_iMapperSlot2 &= (bank_count - 1);
+        m_iMapperSlot2Address = m_iMapperSlot2 * 0x4000;
+    }
 }

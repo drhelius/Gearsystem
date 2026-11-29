@@ -27,6 +27,7 @@ public:
 private:
     INLINE void WriteSample(s16 sample);
     void Sync();
+    void ValidateState();
 
 private:
     int m_iCycleCounter;

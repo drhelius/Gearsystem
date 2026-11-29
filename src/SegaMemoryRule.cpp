@@ -290,4 +290,17 @@ void SegaMemoryRule::LoadState(std::istream& stream, int)
     stream.read(reinterpret_cast<char*> (&m_RAMBankStartAddress), sizeof(m_RAMBankStartAddress));
     stream.read(reinterpret_cast<char*> (&m_bRAMEnabled), sizeof(m_bRAMEnabled));
     stream.read(reinterpret_cast<char*> (&m_iPersistRAM), sizeof(m_iPersistRAM));
+
+    int bank_count = m_pCartridge->GetROMBankCount();
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x4000, bank_count))
+        {
+            m_iMapperSlot[i] &= (bank_count - 1);
+            m_iMapperSlotAddress[i] = m_iMapperSlot[i] * 0x4000;
+        }
+    }
+
+    m_RAMBankStartAddress &= 0x4000;
 }

@@ -195,6 +195,26 @@ void YM2413::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*>(context), contex_size);
 }
 
+void YM2413::ValidateState()
+{
+    if ((m_iCycleCounter < 0) || (m_iCycleCounter >= 72))
+        m_iCycleCounter = 0;
+
+    if ((m_iSampleCounter < 0) || (m_iSampleCounter >= (1 << kYM2413SampleAccuracy)))
+        m_iSampleCounter = 0;
+
+    if ((m_iBufferIndex < 0) || (m_iBufferIndex > (GS_AUDIO_BUFFER_SIZE - 2)))
+        m_iBufferIndex = 0;
+
+    if (m_ElapsedCycles < 0)
+        m_ElapsedCycles = 0;
+
+    if (m_iClockRate < GS_AUDIO_SAMPLE_RATE)
+        m_iClockRate = GS_MASTER_CLOCK_NTSC;
+
+    YM2413ValidateContext();
+}
+
 void YM2413::LoadState(std::istream& stream, int version)
 {
     stream.read(reinterpret_cast<char*>(&m_iCycleCounter), sizeof(int));
@@ -213,6 +233,8 @@ void YM2413::LoadState(std::istream& stream, int version)
     unsigned char* context = YM2413GetContextPtr();
     unsigned int context_size = YM2413GetContextSize();
     stream.read(reinterpret_cast<char*>(context), context_size);
+
+    ValidateState();
 
     m_iSampleRateFactor = (int)(((s64)GS_AUDIO_SAMPLE_RATE * (1 << kYM2413SampleAccuracy) + (m_iClockRate / 2)) / m_iClockRate);
 }
@@ -234,6 +256,8 @@ void YM2413::LoadStateV1(std::istream& stream)
     unsigned char* context = YM2413GetContextPtr();
     unsigned int context_size = YM2413GetContextSize();
     stream.read(reinterpret_cast<char*>(context), context_size);
+
+    ValidateState();
 
     m_iSampleRateFactor = (int)(((s64)GS_AUDIO_SAMPLE_RATE * (1 << kYM2413SampleAccuracy) + (m_iClockRate / 2)) / m_iClockRate);
 }

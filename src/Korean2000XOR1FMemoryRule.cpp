@@ -135,4 +135,15 @@ void Korean2000XOR1FMemoryRule::LoadState(std::istream& stream, int)
 
     stream.read(reinterpret_cast<char*> (m_iPage), sizeof(m_iPage));
     stream.read(reinterpret_cast<char*> (m_iPageAddress), sizeof(m_iPageAddress));
+
+    int bank_count = m_pCartridge->GetROMBankCount8k();
+
+    for (int i = 0; i < 6; i++)
+    {
+        if (!IsValidPageAddress(m_iPageAddress[i], 0x2000, bank_count))
+        {
+            m_iPage[i] &= (bank_count - 1);
+            m_iPageAddress[i] = m_iPage[i] * 0x2000;
+        }
+    }
 }

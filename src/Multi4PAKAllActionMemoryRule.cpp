@@ -135,4 +135,20 @@ void Multi4PAKAllActionMemoryRule::LoadState(std::istream& stream, int)
 
     stream.read(reinterpret_cast<char*> (m_iMapperSlotAddress), sizeof(m_iMapperSlotAddress));
     stream.read(reinterpret_cast<char*> (m_iMapperSlot), sizeof(m_iMapperSlot));
+
+    int bank_count = m_pCartridge->GetROMBankCount();
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x4000, bank_count))
+        {
+            for (int j = 0; j < 3; j++)
+                m_iMapperSlot[j] &= 0xFF;
+
+            m_iMapperSlotAddress[0] = 0x4000 * (m_iMapperSlot[0] & (bank_count - 1));
+            m_iMapperSlotAddress[1] = 0x4000 * (m_iMapperSlot[1] & (bank_count - 1));
+            m_iMapperSlotAddress[2] = 0x4000 * (((m_iMapperSlot[0] & 0x30) + m_iMapperSlot[2]) & (bank_count - 1));
+            break;
+        }
+    }
 }

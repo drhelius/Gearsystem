@@ -233,4 +233,15 @@ void JanggunMemoryRule::LoadState(std::istream& stream, int)
         m_bReverseFlags[i] = (m_iMapperSlot[i] & 0x80) != 0;
         m_iMapperSlot[i] &= 0x7F;
     }
+
+    int bank_count = m_pCartridge->GetROMBankCount8k();
+
+    for (int i = 0; i < 4; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x2000, bank_count))
+        {
+            m_iMapperSlot[i] &= (bank_count - 1);
+            m_iMapperSlotAddress[i] = m_iMapperSlot[i] * 0x2000;
+        }
+    }
 }

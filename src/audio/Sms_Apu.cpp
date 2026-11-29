@@ -472,6 +472,32 @@ void Sms_Apu::LoadState( std::istream& stream )
 	}
 }
 
+void Sms_Apu::validate_state( blip_time_t max_time )
+{
+	if ( last_time < 0 )
+		last_time = 0;
+	else if ( last_time > max_time )
+		last_time = max_time;
+
+	for ( int i = 0; i < osc_count; i++ )
+	{
+		Sms_Osc& osc = *oscs [i];
+
+		if ( osc.delay < 0 )
+			osc.delay = 0;
+		else if ( osc.delay > max_time )
+			osc.delay = max_time;
+	}
+
+	for ( int i = 0; i < 3; i++ )
+	{
+		if ( squares [i].period < 0 )
+			squares [i].period = 0;
+		else if ( squares [i].period > 0x3FFF )
+			squares [i].period = 0x3FFF;
+	}
+}
+
 Sms_Apu_State Sms_Apu::GetState()
 {
 	Sms_Apu_State state;

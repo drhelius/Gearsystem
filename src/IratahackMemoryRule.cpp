@@ -104,7 +104,7 @@ void IratahackMemoryRule::PerformWrite(u16 address, u8 value)
                         else
                             sectorBase = (address - 0x8000) + m_iMapperSlotAddress[2];
                         sectorBase &= ~0x3FFF;
-                        if (sectorBase + 0x4000 <= 0x80000u)
+                        if (sectorBase <= (0x80000u - 0x4000u))
                         {
                             memset(m_pFlash + sectorBase, 0xFF, 0x4000);
                             TraceFlashEvent(address, value, (u16)(sectorBase >> 14));
@@ -362,4 +362,24 @@ void IratahackMemoryRule::LoadState(std::istream& stream, int)
     stream.read(reinterpret_cast<char*> (&m_iGameSlot), sizeof(m_iGameSlot));
     stream.read(reinterpret_cast<char*> (&m_iFlashMode), sizeof(m_iFlashMode));
     stream.read(reinterpret_cast<char*> (m_iFlashStep), sizeof(m_iFlashStep));
+
+    m_iGameSlot &= 3;
+    m_iMapperSlot[2] &= 7;
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x4000, 0x20))
+        {
+            m_iMapperSlotAddress[0] = (m_iGameSlot << 17);
+            m_iMapperSlotAddress[1] = (m_iGameSlot << 17) + 0x4000;
+            m_iMapperSlotAddress[2] = (m_iGameSlot << 17) + (m_iMapperSlot[2] * 0x4000);
+            break;
+        }
+    }
+
+    for (int i = 0; i < 3; i++)
+    {
+        if ((m_iFlashStep[i] < 0) || (m_iFlashStep[i] > 8))
+            m_iFlashStep[i] = 0;
+    }
 }

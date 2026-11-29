@@ -2081,6 +2081,26 @@ void Video::LoadState(std::istream& stream, int version)
         m_bSpriteCollisionRequest = false;
         m_iSpriteCollisionX = 0;
     }
+    m_VdpAddress &= 0x3FFF;
+
+    if ((m_iLinesPerFrame < 1) || (m_iLinesPerFrame > GS_LINES_PER_FRAME_PAL))
+        m_iLinesPerFrame = m_bPAL ? GS_LINES_PER_FRAME_PAL : GS_LINES_PER_FRAME_NTSC;
+
+    if ((m_iRenderLine < 0) || (m_iRenderLine >= m_iLinesPerFrame))
+        m_iRenderLine = 0;
+
+    if ((m_iScreenWidth < 0) || (m_iScreenWidth > GS_RESOLUTION_MAX_WIDTH))
+        m_iScreenWidth = (m_bGameGear && !m_bGameGearSMSMode) ? GS_RESOLUTION_GG_WIDTH : GS_RESOLUTION_SMS_WIDTH;
+
+    if (m_iCycleCounter < 0)
+        m_iCycleCounter = 0;
+
+    for (int i = 0; i < 64; i++)
+    {
+        if ((m_NextLineSprites[i] < -1) || (m_NextLineSprites[i] > 63))
+            m_NextLineSprites[i] = -1;
+    }
+
 #if !defined(GS_DISABLE_DISASSEMBLER)
     m_VdpBufferAddress = (m_VdpAddress - 1) & 0x3FFF;
 #endif

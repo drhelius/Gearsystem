@@ -288,6 +288,17 @@ void Eeprom93C46MemoryRule::LoadState(std::istream& stream, int)
     stream.read(reinterpret_cast<char*>(m_iMapperSlot), sizeof(m_iMapperSlot));
     stream.read(reinterpret_cast<char*>(m_iMapperSlotAddress), sizeof(m_iMapperSlotAddress));
     stream.read(reinterpret_cast<char*>(&m_EEPROM), sizeof(m_EEPROM));
+
+    int bank_count = m_pCartridge->GetROMBankCount();
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x4000, bank_count))
+        {
+            m_iMapperSlot[i] &= (bank_count - 1);
+            m_iMapperSlotAddress[i] = m_iMapperSlot[i] * 0x4000;
+        }
+    }
 }
 
 // EEPROM 93C46 Implementation

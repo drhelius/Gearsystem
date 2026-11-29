@@ -56,6 +56,7 @@ protected:
     void LogBankSwitchEvent(u16 address, u8 value, u8 flags, u16 auxiliary);
     void LogMapperEvent(u8 event, u16 address, u8 value, u8 flags, u16 auxiliary);
     void PopulateMapperTraceEntry(GS_Trace_Entry& entry, u8 event, u16 address, u8 value, u8 flags, u16 auxiliary);
+    INLINE bool IsValidPageAddress(int address, int page_size, int page_count);
 
     Memory* m_pMemory;
     Cartridge* m_pCartridge;
@@ -73,6 +74,11 @@ INLINE void MemoryRule::TraceMapperEvent(u8 event, u16 address, u8 value, u8 fla
 {
     if (m_pTraceLogger->IsEventEnabled(TRACE_MAPPER, event))
         LogMapperEvent(event, address, value, flags, auxiliary);
+}
+
+INLINE bool MemoryRule::IsValidPageAddress(int address, int page_size, int page_count)
+{
+    return (address >= 0) && (address <= ((page_count - 1) * page_size));
 }
 
 #endif	/* MEMORYRULE_H */

@@ -170,4 +170,15 @@ void BootromMemoryRule::LoadState(std::istream& stream, int)
 {
     stream.read(reinterpret_cast<char*> (m_iMapperSlot), sizeof(m_iMapperSlot));
     stream.read(reinterpret_cast<char*> (m_iMapperSlotAddress), sizeof(m_iMapperSlotAddress));
+
+    int bank_count = m_iBankMax + 1;
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (!IsValidPageAddress(m_iMapperSlotAddress[i], 0x4000, bank_count))
+        {
+            m_iMapperSlot[i] &= m_iBankMax;
+            m_iMapperSlotAddress[i] = m_iMapperSlot[i] * 0x4000;
+        }
+    }
 }

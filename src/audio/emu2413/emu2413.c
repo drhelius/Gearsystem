@@ -1730,6 +1730,32 @@ unsigned char *YM2413GetContextPtr(void)
   return (unsigned char *)&ym2413;
 }
 
+void YM2413ValidateContext(void)
+{
+  int i, j;
+
+  for (i = 0; i < 9; i++)
+  {
+    for (j = 0; j < 2; j++)
+    {
+      YM2413_OPLL_SLOT *SLOT = &ym2413.P_CH[i].SLOT[j];
+
+      SLOT->wavetable &= SIN_LEN;
+
+      if (SLOT->eg_sel_ar > (16*RATE_STEPS))
+        SLOT->eg_sel_ar = 0;
+      if (SLOT->eg_sel_dp > (13*RATE_STEPS))
+        SLOT->eg_sel_dp = 0;
+      if (SLOT->eg_sel_dr > (13*RATE_STEPS))
+        SLOT->eg_sel_dr = 0;
+      if (SLOT->eg_sel_rr > (13*RATE_STEPS))
+        SLOT->eg_sel_rr = 0;
+      if (SLOT->eg_sel_rs > (13*RATE_STEPS))
+        SLOT->eg_sel_rs = 0;
+    }
+  }
+}
+
 unsigned int YM2413GetContextSize(void)
 {
   return sizeof(YM2413_Chip);

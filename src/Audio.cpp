@@ -297,7 +297,21 @@ void Audio::LoadState(std::istream& stream, int version)
         }
     }
 
+    ValidateState();
     SyncYM2413State();
+}
+
+void Audio::ValidateState()
+{
+    Blip_Buffer* center = m_pBuffer->center();
+    blip_time_t max_cycles = center->count_clocks(center->buffer_size_ / 2);
+
+    if (m_ElapsedCycles < 0)
+        m_ElapsedCycles = 0;
+    else if (m_ElapsedCycles > max_cycles)
+        m_ElapsedCycles = max_cycles;
+
+    m_pApu->validate_state(max_cycles);
 }
 
 void Audio::LoadStateV1(std::istream& stream)
@@ -322,6 +336,7 @@ void Audio::LoadStateV1(std::istream& stream)
         m_pApu->init_debug_buffers(m_iSampleRate, clock);
     }
 
+    ValidateState();
     SyncYM2413State();
 }
 

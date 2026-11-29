@@ -62,6 +62,7 @@ public:
 private:
     bool IsYM2413OutputEnabled() const;
     void SyncYM2413State();
+    void ValidateState();
     INLINE void TracePSGEvent(u8 value);
     INLINE void TracePSGStereoEvent(u8 value);
     INLINE void TraceYM2413Event(u8 port, u8 value, bool accepted);

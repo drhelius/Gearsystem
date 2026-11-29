@@ -66,6 +66,7 @@ public:
 
 	void SaveState( std::ostream& stream );
 	void LoadState( std::istream& stream );
+	void validate_state( blip_time_t max_time );
 
 	// Get current state for debugger
 	Sms_Apu_State GetState();
