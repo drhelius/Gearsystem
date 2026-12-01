@@ -154,7 +154,7 @@ void gui_apply_settings(void)
     emu_set_overscan(config_debug.debug ? config_debug.overscan : config_video.overscan);
     emu_set_hide_left_bar(config_debug.debug ? config_debug.hide_left_bar : config_video.hide_left_bar);
     emu_video_no_sprite_limit(config_video.sprite_limit);
-    emu_set_3d_glasses_config(config_video.glasses);
+    emu_set_3d_glasses_config(config_video.glasses, config_video.glasses_swap);
     emu_set_disassembler_syntax(config_debug.dis_syntax);
     emu_link_cable_set_normal_barrier_stall_us((u32)config_emulator.link_cable_stall_us);
     emu_disable_ym2413(config_audio.ym2413 == 1);
@@ -483,6 +483,15 @@ static void main_window(void)
     int physical_w = (int)floorf(logical_w * framebuffer_scale_x);
     int physical_h = (int)floorf(logical_h * framebuffer_scale_y);
 
+    bool sbs = !config_debug.debug && (runtime.side_by_side != SideBySide_Off);
+    bool sbs_half = sbs && (runtime.side_by_side == SideBySide_Half);
+    float eye_logical_w = sbs ? logical_w * 0.5f : logical_w;
+    int eye_w = sbs ? w / 2 : w;
+    int eye_physical_w = sbs ? physical_w / 2 : physical_w;
+
+    int base_width = sbs ? (int)runtime.screen_width / 2 : (int)runtime.screen_width;
+    int base_height = (int)(runtime.screen_height);
+
     int selected_ratio = config_debug.debug ? 0 : config_video.ratio;
     float ratio = 0;
 
@@ -498,16 +507,16 @@ static void main_window(void)
             ratio = 16.0f / 10.0f;
             break;
         default:
-            ratio = (float)runtime.screen_width / (float)runtime.screen_height;
+            ratio = (float)base_width / (float)base_height;
     }
+
+    if (sbs_half)
+        ratio *= 0.5f;
 
     if (!config_debug.debug && config_video.scale == 3)
     {
-        ratio = logical_w / logical_h;
+        ratio = eye_logical_w / logical_h;
     }
-
-    int base_width = (int)runtime.screen_width;
-    int base_height = (int)(runtime.screen_height);
 
     int w_corrected, h_corrected;
     int scale_multiplier = 0;
@@ -520,7 +529,7 @@ static void main_window(void)
     }
     else
     {
-        if (selected_ratio == 0)
+        if ((selected_ratio == 0) && !sbs_half)
         {
             w_corrected = base_width;
             h_corrected = base_height;
@@ -535,7 +544,7 @@ static void main_window(void)
         {
         case 0:
         {
-            int factor_w = physical_w / w_corrected;
+            int factor_w = eye_physical_w / w_corrected;
             int factor_h = physical_h / h_corrected;
             scale_multiplier = (factor_w < factor_h) ? factor_w : factor_h;
             break;
@@ -550,7 +559,7 @@ static void main_window(void)
             break;
         case 3:
             scale_multiplier = 1;
-            w_corrected = w;
+            w_corrected = eye_w;
             h_corrected = h;
             break;
         default:
@@ -574,9 +583,18 @@ static void main_window(void)
         image_h /= framebuffer_scale_y;
     }
 
-    int image_logical_width = (int)ceilf(image_w);
+    float eye_image_w = image_w;
+    float eye_gap = 0.0f;
+
+    if (sbs)
+    {
+        eye_gap = roundf((eye_logical_w - eye_image_w) * framebuffer_scale_x) / framebuffer_scale_x;
+        image_w = (eye_image_w * 2.0f) + eye_gap;
+    }
+
+    int image_logical_width = (int)ceilf(image_w - eye_gap);
     int image_logical_height = (int)ceilf(image_h);
-    int image_physical_width = (int)roundf(image_w * framebuffer_scale_x);
+    int image_physical_width = (int)roundf((image_w - eye_gap) * framebuffer_scale_x);
     int image_physical_height = (int)roundf(image_h * framebuffer_scale_y);
 
     if (image_physical_width < 1)
@@ -617,6 +635,9 @@ static void main_window(void)
 
         flags |= ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
+        if (sbs)
+            flags |= ImGuiWindowFlags_NoBackground;
+
         window_visible = ImGui::Begin(GS_TITLE, 0, flags);
         gui_main_window_hovered = ImGui::IsWindowHovered();
     }
@@ -634,7 +655,17 @@ static void main_window(void)
     if (config_emulator.light_phaser)
     {
         ImVec2 p = gui_snap_to_physical_pixel(ImGui::GetCursorScreenPos());
-        float mouse_x = (io.MousePos.x - p.x) * (float)runtime.screen_width / image_w;
+        float mouse_x = io.MousePos.x - p.x;
+
+        if (sbs)
+        {
+            if (mouse_x >= (eye_image_w + (eye_gap * 0.5f)))
+                mouse_x = (mouse_x >= (eye_image_w + eye_gap)) ? mouse_x - eye_gap : -eye_image_w;
+            else if (mouse_x >= eye_image_w)
+                mouse_x = -eye_image_w;
+        }
+
+        mouse_x = mouse_x * (float)runtime.screen_width / (image_w - eye_gap);
         float mouse_y = (io.MousePos.y - p.y) * (float)runtime.screen_height / image_h;
         emu_set_phaser((int)mouse_x, (int)mouse_y);
     }
@@ -670,12 +701,44 @@ static void main_window(void)
         }
 
         draw_list->PushClipRect(clip_min, clip_max, false);
-        draw_list->AddImage((ImTextureID)(intptr_t)ogl_renderer_get_screen_texture(), image_min, image_max, ImVec2(0, 0), ImVec2(tex_h, tex_v));
-        draw_list->PopClipRect();
-        gui_notifications_render_output(image_min, image_max);
 
-        if (config_video.fps)
-            gui_show_fps(image_min, image_max);
+        if (sbs)
+        {
+            ImTextureID texture = (ImTextureID)(intptr_t)ogl_renderer_get_screen_texture();
+            ImVec2 eye_size(eye_image_w, image_h);
+            ImVec2 right_min = gui_snap_to_physical_pixel(image_min + ImVec2(eye_image_w + eye_gap, 0.0f));
+            float center_x = gui_snap_to_physical_pixel(image_min + ImVec2(eye_image_w + (eye_gap * 0.5f), 0.0f)).x;
+            ImVec2 left_view_min(fmaxf(image_min.x, center_x - eye_logical_w), image_min.y);
+            ImVec2 left_view_max(fminf(image_min.x + eye_image_w, center_x), image_min.y + image_h);
+            ImVec2 right_view_min(fmaxf(right_min.x, center_x), right_min.y);
+            ImVec2 right_view_max(fminf(right_min.x + eye_image_w, center_x + eye_logical_w), right_min.y + image_h);
+
+            draw_list->PushClipRect(left_view_min, left_view_max, true);
+            draw_list->AddImage(texture, image_min, image_min + eye_size, ImVec2(0, 0), ImVec2(tex_h * 0.5f, tex_v));
+            draw_list->PopClipRect();
+            draw_list->PushClipRect(right_view_min, right_view_max, true);
+            draw_list->AddImage(texture, right_min, right_min + eye_size, ImVec2(tex_h * 0.5f, 0), ImVec2(tex_h, tex_v));
+            draw_list->PopClipRect();
+            draw_list->PopClipRect();
+
+            gui_notifications_render_output(left_view_min, left_view_max);
+            gui_notifications_render_output(right_view_min, right_view_max);
+
+            if (config_video.fps)
+            {
+                gui_show_fps(left_view_min, left_view_max);
+                gui_show_fps(right_view_min, right_view_max);
+            }
+        }
+        else
+        {
+            draw_list->AddImage((ImTextureID)(intptr_t)ogl_renderer_get_screen_texture(), image_min, image_max, ImVec2(0, 0), ImVec2(tex_h, tex_v));
+            draw_list->PopClipRect();
+            gui_notifications_render_output(image_min, image_max);
+
+            if (config_video.fps)
+                gui_show_fps(image_min, image_max);
+        }
     }
 
     ImGui::End();

@@ -931,12 +931,16 @@ static void menu_video(void)
 
         if (ImGui::BeginMenu("3D Glasses"))
         {
-            ImGui::PushItemWidth(160.0f);
-            if (ImGui::Combo("##glasses", &config_video.glasses, "Both Eyes / OFF\0Only Left Eye\0Only Right Eye\0\0"))
+            ImGui::PushItemWidth(180.0f);
+            if (ImGui::Combo("##glasses", &config_video.glasses, "Both Eyes / OFF\0Only Left Eye\0Only Right Eye\0Side by Side (Full)\0Side by Side (Half)\0Anaglyph (Red/Cyan)\0\0"))
             {
-                emu_set_3d_glasses_config(config_video.glasses);
+                emu_set_3d_glasses_config(config_video.glasses, config_video.glasses_swap);
             }
             ImGui::PopItemWidth();
+            if (ImGui::MenuItem("Swap Eyes", "", &config_video.glasses_swap))
+            {
+                emu_set_3d_glasses_config(config_video.glasses, config_video.glasses_swap);
+            }
             ImGui::EndMenu();
         }
 

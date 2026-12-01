@@ -125,7 +125,7 @@ EXTERN void emu_load_bootrom_gg(const char* file_path);
 EXTERN void emu_enable_bootrom_sms(bool enable);
 EXTERN void emu_enable_bootrom_gg(bool enable);
 EXTERN void emu_set_media_slot(int slot);
-EXTERN void emu_set_3d_glasses_config(int config);
+EXTERN void emu_set_3d_glasses_config(int config, bool swap_eyes);
 EXTERN void emu_set_overscan(int overscan);
 EXTERN void emu_set_hide_left_bar(int hide_left_bar);
 EXTERN void emu_video_no_sprite_limit(bool enabled);

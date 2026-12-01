@@ -249,16 +249,38 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "gearsystem_glasses",
         "3D Glasses",
         NULL,
-        "For games with 3D glasses support, select which eye to display. 'Both Eyes / OFF' is required for games without 3D support or to display both eyes simultaneously.",
+        "For games with 3D glasses support, select which eye to display. "
+        "'Both Eyes / OFF' is required for games without 3D support or to display both eyes simultaneously. "
+        "'Side by Side' outputs both eyes next to each other for VR headsets, XR glasses and 3D displays: "
+        "'Full' keeps the aspect ratio of each eye, 'Half' squeezes both eyes into the aspect ratio of one. "
+        "'Anaglyph' outputs both eyes for red/cyan glasses. "
+        "Games that are not using the 3D glasses are shown on both eyes.",
         NULL,
         "video",
         {
-            { "Both Eyes / OFF", NULL },
-            { "Left Eye",        NULL },
-            { "Right Eye",       NULL },
+            { "Both Eyes / OFF",     NULL },
+            { "Left Eye",            NULL },
+            { "Right Eye",           NULL },
+            { "Side by Side (Full)", NULL },
+            { "Side by Side (Half)", NULL },
+            { "Anaglyph (Red/Cyan)", NULL },
             { NULL, NULL },
         },
         "Both Eyes / OFF"
+    },
+    {
+        "gearsystem_glasses_swap",
+        "3D Glasses Swap Eyes",
+        NULL,
+        "Swap the left and right eyes in the 3D glasses modes.",
+        NULL,
+        "video",
+        {
+            { "Disabled", NULL },
+            { "Enabled",  NULL },
+            { NULL, NULL },
+        },
+        "Disabled"
     },
 
     /* Audio */

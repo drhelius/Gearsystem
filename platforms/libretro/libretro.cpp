@@ -93,6 +93,7 @@ static float current_aspect_ratio = 0;
 static GearsystemCore* core;
 static Cartridge::ForceConfiguration config;
 static GearsystemCore::GlassesConfig glasses_config;
+static bool glasses_swap = false;
 static const retro_vfs_interface* vfs_interface = NULL;
 static std::vector<std::string> libretro_cheats;
 
@@ -265,6 +266,7 @@ void retro_init(void)
     config.system = Cartridge::CartridgeUnknownSystem;
 
     glasses_config = GearsystemCore::GlassesBothEyes;
+    glasses_swap = false;
 
     clear_input_state();
 
@@ -384,11 +386,21 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
     if (link_cable)
         link_cable->Geometry(link_vertical, link_screen, &width, &height);
 
+    float ratio = aspect_ratio;
+
+    if (runtime_info.side_by_side != SideBySide_Off)
+    {
+        if (ratio <= 0.0f)
+            ratio = (float)(width / 2) / (float)height;
+        if (runtime_info.side_by_side == SideBySide_Full)
+            ratio *= 2.0f;
+    }
+
     info->geometry.base_width   = width;
     info->geometry.base_height  = height;
-    info->geometry.max_width    = GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN;
+    info->geometry.max_width    = GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * 2;
     info->geometry.max_height   = GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN;
-    info->geometry.aspect_ratio = link_cable ? (float)width / height : aspect_ratio;
+    info->geometry.aspect_ratio = link_cable ? (float)width / height : ratio;
     info->timing.fps            = runtime_info.fps;
     info->timing.sample_rate    = 44100.0;
 }
@@ -1595,6 +1607,12 @@ static void apply_variables(GearsystemCore* core)
         core->GetAudio()->SetFMVolume(volume_f);
     }
 
+    var.key = "gearsystem_glasses_swap";
+    var.value = NULL;
+
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+        glasses_swap = (strcmp(var.value, "Enabled") == 0);
+
     var.key = "gearsystem_glasses";
     var.value = NULL;
 
@@ -1606,11 +1624,22 @@ static void apply_variables(GearsystemCore* core)
             glasses_config = GearsystemCore::GlassesLeftEye;
         else if (strcmp(var.value, "Right Eye") == 0)
             glasses_config = GearsystemCore::GlassesRightEye;
+        else if (strcmp(var.value, "Side by Side (Full)") == 0)
+            glasses_config = GearsystemCore::GlassesSideBySideFull;
+        else if (strcmp(var.value, "Side by Side (Half)") == 0)
+            glasses_config = GearsystemCore::GlassesSideBySideHalf;
+        else if (strcmp(var.value, "Anaglyph (Red/Cyan)") == 0)
+            glasses_config = GearsystemCore::GlassesAnaglyph;
         else
             glasses_config = GearsystemCore::GlassesBothEyes;
-
-        core->SetGlassesConfig(glasses_config);
     }
+
+    GearsystemCore::GlassesConfig glasses = glasses_config;
+
+    if ((instance_count > 1) && (glasses >= GearsystemCore::GlassesSideBySideFull))
+        glasses = GearsystemCore::GlassesBothEyes;
+
+    core->SetGlassesConfig(glasses, glasses_swap);
 }
 
 static void check_variables(void)

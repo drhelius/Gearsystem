@@ -28,7 +28,7 @@
     #define EXTERN extern
 #endif
 
-#define SYSTEM_TEXTURE_WIDTH 512
+#define SYSTEM_TEXTURE_WIDTH 1024
 #define SYSTEM_TEXTURE_HEIGHT 512
 
 EXTERN uint32_t ogl_renderer_emu_texture;

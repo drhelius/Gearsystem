@@ -218,7 +218,8 @@ static inline void process(config_Operation operation)
     CONFIG_INT("Video", "HideLeftBar", config_video.hide_left_bar, 0);
     CONFIG_BOOL("Video", "FPS", config_video.fps, false);
     CONFIG_BOOL("Video", "SpriteLimit", config_video.sprite_limit, false);
-    CONFIG_INT("Video", "3DGlasses", config_video.glasses, 0);
+    CONFIG_INT_RANGE("Video", "3DGlasses", config_video.glasses, 0, 0, 5);
+    CONFIG_BOOL("Video", "3DGlassesSwap", config_video.glasses_swap, false);
     CONFIG_INT_RANGE("Video", "ShaderMode", config_video.shader_mode, config_ShaderMode_PixelPerfect, config_ShaderMode_PixelPerfect, config_ShaderMode_External);
 
     if (operation == config_Operation_Write)

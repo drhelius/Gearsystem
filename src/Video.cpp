@@ -1482,7 +1482,7 @@ void Video::RenderSpritesTMS9918(int line)
     }
 }
 
-void Video::Render32bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan)
+void Video::Render32bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan, int overscanColor)
 {
     int x = 0;
     int y = 0;
@@ -1493,7 +1493,7 @@ void Video::Render32bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format
     int overscan_total_width = GS_RESOLUTION_MAX_WIDTH - m_iHideLeftBarOffset;
     int overscan_total_height = 0;
     bool overscan_enabled = false;
-    int overscan_color = m_bTMS9918 ? m_VdpRegister[7] & 0x0F : CachedColorFromPalette((m_VdpRegister[7] & 0x0F) + 16);
+    int overscan_color = (overscanColor >= 0) ? overscanColor : GetOverscanColor();
     int buffer_size = size * 4;    
     bool use_gg_palette = m_bGameGear && !m_bGameGearSMSMode;
     bool bgr = (pixelFormat == GS_PIXEL_BGRA8888);
@@ -1567,7 +1567,7 @@ void Video::Render32bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format
     }
 }
 
-void Video::Render16bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan)
+void Video::Render16bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan, int overscanColor)
 {
     int x = 0;
     int y = 0;
@@ -1578,7 +1578,7 @@ void Video::Render16bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format
     int overscan_total_width = GS_RESOLUTION_MAX_WIDTH - m_iHideLeftBarOffset;
     int overscan_total_height = 0;
     bool overscan_enabled = false;
-    int overscan_color = m_bTMS9918 ? m_VdpRegister[7] & 0x0F : CachedColorFromPalette((m_VdpRegister[7] & 0x0F) + 16);
+    int overscan_color = (overscanColor >= 0) ? overscanColor : GetOverscanColor();
     int buffer_size = size * 2;    
     bool use_gg_palette = m_bGameGear && !m_bGameGearSMSMode;
     bool bgr = ((pixelFormat == GS_PIXEL_BGR555) || (pixelFormat == GS_PIXEL_BGR565));
@@ -1673,6 +1673,11 @@ void Video::Render16bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format
     }
 }
 
+int Video::GetOverscanColor()
+{
+    return m_bTMS9918 ? m_VdpRegister[7] & 0x0F : CachedColorFromPalette((m_VdpRegister[7] & 0x0F) + 16);
+}
+
 void Video::SetOverscan(Overscan overscan)
 {
     m_Overscan = overscan;
@@ -1754,7 +1759,7 @@ bool Video::IsPhaserDetected()
     return m_Phaser.detected;
 }
 
-void Video::DrawPhaserCrosshair(int x, int y)
+void Video::DrawPhaserCrosshair(u16* buffer, int x, int y)
 {
     if (!m_bLightPhaserCrosshair || m_bGameGear)
         return;
@@ -1808,7 +1813,7 @@ void Video::DrawPhaserCrosshair(int x, int y)
                 int pixel = (y * scr_width) + pixel_x;
                 if (pixel >= 0 && pixel < scr_width * scr_height)
                 {
-                    m_pFrameBuffer[pixel] = color;
+                    buffer[pixel] = color;
                 }
             }
         }
@@ -1818,7 +1823,7 @@ void Video::DrawPhaserCrosshair(int x, int y)
             int pixel = ((y + i) * scr_width) + x;
             if (pixel >= 0 && pixel < scr_width * scr_height)
             {
-                m_pFrameBuffer[pixel] = color;
+                buffer[pixel] = color;
             }
         }
         break;
@@ -1837,7 +1842,7 @@ void Video::DrawPhaserCrosshair(int x, int y)
                         int pixel = (pixel_y * scr_width) + pixel_x;
                         if (pixel >= 0 && pixel < scr_width * scr_height)
                         {
-                            m_pFrameBuffer[pixel] = color;
+                            buffer[pixel] = color;
                         }
                     }
                 }
@@ -1848,10 +1853,34 @@ void Video::DrawPhaserCrosshair(int x, int y)
             int pixel = (y * scr_width) + x;
             if (pixel >= 0 && pixel < scr_width * scr_height)
             {
-                m_pFrameBuffer[pixel] = color;
+                buffer[pixel] = color;
             }
         }
         break;
+    }
+}
+
+void Video::MixAnaglyph(const u16* left, const u16* right, u16* dst, int size)
+{
+    if (m_bTMS9918)
+    {
+        memcpy(dst, left, size * sizeof(u16));
+        return;
+    }
+
+    bool gg = m_bGameGear && !m_bGameGearSMSMode;
+    int bits = gg ? 4 : 2;
+    int channel_mask = (1 << bits) - 1;
+    u16 cyan_mask = (gg ? 0x0FFF : 0x003F) & ~channel_mask;
+
+    for (int i = 0; i < size; i++)
+    {
+        int r = left[i] & channel_mask;
+        int g = (left[i] >> bits) & channel_mask;
+        int b = (left[i] >> (bits * 2)) & channel_mask;
+        int luma = ((r * 77) + (g * 150) + (b * 29) + 128) >> 8;
+
+        dst[i] = (right[i] & cyan_mask) | (u16)luma;
     }
 }
 

@@ -112,7 +112,7 @@ static void link_cable_resume_hardware(void);
 
 bool emu_init(void)
 {
-    emu_frame_buffer = new u8[512 * 512 * 4];
+    emu_frame_buffer = new u8[SYSTEM_TEXTURE_WIDTH * SYSTEM_TEXTURE_HEIGHT * 4];
     audio_buffer = new s16[GS_AUDIO_BUFFER_SIZE];
 
     init_debug();
@@ -938,7 +938,7 @@ void emu_set_media_slot(int slot)
     gearsystem->GetMemory()->SetMediaSlot(media_slot);
 }
 
-void emu_set_3d_glasses_config(int config)
+void emu_set_3d_glasses_config(int config, bool swap_eyes)
 {
     GearsystemCore::GlassesConfig glasses = GearsystemCore::GlassesBothEyes;
 
@@ -950,10 +950,22 @@ void emu_set_3d_glasses_config(int config)
         case 2:
             glasses = GearsystemCore::GlassesRightEye;
             break;
+        case 3:
+            glasses = GearsystemCore::GlassesSideBySideFull;
+            break;
+        case 4:
+            glasses = GearsystemCore::GlassesSideBySideHalf;
+            break;
+        case 5:
+            glasses = GearsystemCore::GlassesAnaglyph;
+            break;
         default:
             glasses = GearsystemCore::GlassesBothEyes;
     }
-    gearsystem->SetGlassesConfig(glasses);
+    gearsystem->SetGlassesConfig(glasses, swap_eyes);
+
+    if (!emu_is_empty() && gearsystem->IsPaused())
+        gearsystem->RenderFrameBuffer(emu_frame_buffer);
 }
 
 void emu_set_overscan(int overscan)
@@ -1151,7 +1163,7 @@ static void load_ram(void)
 
 static void reset_buffers(void)
 {
-    for (int i = 0; i < 512 * 512 * 4; i++)
+    for (int i = 0; i < SYSTEM_TEXTURE_WIDTH * SYSTEM_TEXTURE_HEIGHT * 4; i++)
         emu_frame_buffer[i] = 0;
 
     for (int i = 0; i < GS_AUDIO_BUFFER_SIZE; i++)
@@ -1770,6 +1782,11 @@ static void get_video_recording_size(const GS_RuntimeInfo& runtime, int* width, 
         default:
             ratio = (float)runtime.screen_width / (float)runtime.screen_height;
     }
+
+    if ((runtime.side_by_side == SideBySide_Full) && (selected_ratio != 0))
+        ratio *= 2.0f;
+    else if ((runtime.side_by_side == SideBySide_Half) && (selected_ratio == 0))
+        ratio *= 0.5f;
 
     *height = runtime.screen_height * config_video.recording_scale;
     *width = (int)roundf((float)*height * ratio);

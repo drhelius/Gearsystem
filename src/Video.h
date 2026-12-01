@@ -88,8 +88,9 @@ public:
     int GetTMS9918Mode();
     u16 ColorFromPalette(int palette_color);
     u16* GetFrameBuffer();
-    void Render32bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan = false);
-    void Render16bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan = false);
+    void Render32bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan = false, int overscanColor = -1);
+    void Render16bit(u16* srcFrameBuffer, u8* dstFrameBuffer, GS_Color_Format pixelFormat, int size, bool overscan = false, int overscanColor = -1);
+    int GetOverscanColor();
     void SetOverscan(Overscan overscan);
     Overscan GetOverscan();
     void SetHideLeftBar(HideLeftBar hideLeftBar);
@@ -100,7 +101,8 @@ public:
     void GetBorderColor(u8* rgb);
     void SetPhaserCoordinates(int x, int y);
     bool IsPhaserDetected();
-    void DrawPhaserCrosshair(int x, int y);
+    void DrawPhaserCrosshair(u16* buffer, int x, int y);
+    void MixAnaglyph(const u16* left, const u16* right, u16* dst, int size);
     void SetLightPhaserCrosshair(bool enable, LightPhaserCrosshairShape shape, LightPhaserCrosshairColor color);
     void SetTraceLogger(TraceLogger* pTraceLogger);
 

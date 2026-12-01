@@ -152,6 +152,7 @@ struct config_Video
     float background_color[config_Theme_Count][3];
     float background_color_debugger[config_Theme_Count][3];
     int glasses;
+    bool glasses_swap;
     int shader_mode;
     std::string shader_preset_path;
     config_Monitor monitor;

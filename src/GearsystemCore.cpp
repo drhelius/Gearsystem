@@ -94,12 +94,21 @@ GearsystemCore::GearsystemCore()
     InitPointer(m_pIratahackMemoryRule);
     InitPointer(m_trace_logger);
     InitPointer(m_profiler);
+    InitPointer(m_pGlassesBuffer[0]);
+    InitPointer(m_pGlassesBuffer[1]);
+    InitPointer(m_pGlassesFrame);
+    InitPointer(m_pGlassesOutput);
     m_master_clock_cycles = 0;
     m_link_cable_cycles = 0;
     m_link_cable_protocol = LinkCableProtocolNone;
     m_bPaused = true;
     m_pixelFormat = GS_PIXEL_RGBA8888;
     m_GlassesConfig = GearsystemCore::GlassesBothEyes;
+    m_bGlassesSwapEyes = false;
+    m_bGlassesLastLeft = false;
+    m_iGlassesActiveFrames = 0;
+    m_iGlassesOverscanColor[0] = 0;
+    m_iGlassesOverscanColor[1] = 0;
 }
 
 GearsystemCore::~GearsystemCore()
@@ -138,6 +147,10 @@ GearsystemCore::~GearsystemCore()
     SafeDelete(m_pMemory);
     SafeDelete(m_trace_logger);
     SafeDelete(m_profiler);
+    SafeDeleteArray(m_pGlassesBuffer[0]);
+    SafeDeleteArray(m_pGlassesBuffer[1]);
+    SafeDeleteArray(m_pGlassesFrame);
+    SafeDeleteArray(m_pGlassesOutput);
 }
 
 void GearsystemCore::Init(GS_Color_Format pixelFormat)
@@ -161,6 +174,14 @@ void GearsystemCore::Init(GS_Color_Format pixelFormat)
     m_pVideo->Init();
     m_pInput->Init();
     m_pCartridge->Init();
+
+    int glasses_size = GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN;
+    m_pGlassesBuffer[0] = new u16[glasses_size];
+    m_pGlassesBuffer[1] = new u16[glasses_size];
+    m_pGlassesFrame = new u16[glasses_size];
+    m_pGlassesOutput = new u8[glasses_size * 4];
+    memset(m_pGlassesBuffer[0], 0, glasses_size * sizeof(u16));
+    memset(m_pGlassesBuffer[1], 0, glasses_size * sizeof(u16));
 
 #if !defined(GS_DISABLE_DISASSEMBLER)
     m_trace_logger = new TraceLogger(&m_master_clock_cycles);
@@ -349,29 +370,11 @@ bool GearsystemCore::GetRuntimeInfo(GS_RuntimeInfo& runtime_info)
     runtime_info.border_color[2] = 0;
     runtime_info.border_valid = false;
     runtime_info.system_type = 0;
+    runtime_info.side_by_side = SideBySide_Off;
 
     if (m_pCartridge->IsReady())
     {
-        if (m_pCartridge->IsGameGear() && !m_pCartridge->IsGameGearInSMSMode())
-        {
-            runtime_info.screen_width = GS_RESOLUTION_GG_WIDTH;
-            runtime_info.screen_height = GS_RESOLUTION_GG_HEIGHT;
-        }
-        else
-        {
-            runtime_info.screen_width = GS_RESOLUTION_SMS_WIDTH - m_pVideo->GetHideLeftBarOffset();
-            runtime_info.screen_height = m_pVideo->IsExtendedMode224() ? GS_RESOLUTION_SMS_HEIGHT_EXTENDED : GS_RESOLUTION_SMS_HEIGHT;
-
-            if (!m_pCartridge->IsGameGear())
-            {
-                if (m_pVideo->GetOverscan() == Video::OverscanFull284)
-                    runtime_info.screen_width = GS_RESOLUTION_SMS_WIDTH + GS_RESOLUTION_SMS_OVERSCAN_H_284_L + GS_RESOLUTION_SMS_OVERSCAN_H_284_R;
-                if (m_pVideo->GetOverscan() == Video::OverscanFull320)
-                    runtime_info.screen_width = GS_RESOLUTION_SMS_WIDTH + GS_RESOLUTION_SMS_OVERSCAN_H_320_L + GS_RESOLUTION_SMS_OVERSCAN_H_320_R;
-                if (m_pVideo->GetOverscan() != Video::OverscanDisabled)
-                    runtime_info.screen_height = GS_RESOLUTION_SMS_HEIGHT + (2 * (m_pCartridge->IsPAL() ? GS_RESOLUTION_SMS_OVERSCAN_V_PAL : GS_RESOLUTION_SMS_OVERSCAN_V));
-            }
-        }
+        GetScreenSize(&runtime_info.screen_width, &runtime_info.screen_height);
 
         runtime_info.region = m_pCartridge->IsPAL() ? Region_PAL : Region_NTSC;
         runtime_info.source_lines = runtime_info.screen_height;
@@ -408,6 +411,11 @@ bool GearsystemCore::GetRuntimeInfo(GS_RuntimeInfo& runtime_info)
                 runtime_info.chroma_frame_cycles = (float)(frame_xtal_clocks % color_xtal_clocks) / (float)color_xtal_clocks;
             }
         }
+
+        runtime_info.side_by_side = GetSideBySide();
+
+        if (runtime_info.side_by_side != SideBySide_Off)
+            runtime_info.screen_width *= 2;
 
         return true;
     }
@@ -454,9 +462,23 @@ Input* GearsystemCore::GetInput()
     return m_pInput;
 }
 
-void GearsystemCore::SetGlassesConfig(GlassesConfig config)
+void GearsystemCore::SetGlassesConfig(GlassesConfig config, bool swap_eyes)
 {
+    bool stereo = config >= GearsystemCore::GlassesSideBySideFull;
+    bool was_stereo = m_GlassesConfig >= GearsystemCore::GlassesSideBySideFull;
+
+    if (stereo && !was_stereo && IsValidPointer(m_pGlassesBuffer[0]))
+    {
+        int size = GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN * sizeof(u16);
+        memcpy(m_pGlassesBuffer[0], m_pVideo->GetFrameBuffer(), size);
+        memcpy(m_pGlassesBuffer[1], m_pVideo->GetFrameBuffer(), size);
+        m_iGlassesOverscanColor[0] = m_pVideo->GetOverscanColor();
+        m_iGlassesOverscanColor[1] = m_iGlassesOverscanColor[0];
+        ResetGlasses();
+    }
+
     m_GlassesConfig = config;
+    m_bGlassesSwapEyes = swap_eyes;
 }
 
 u64 GearsystemCore::GetMasterClockCycles()
@@ -605,6 +627,16 @@ void GearsystemCore::SetReset(bool pressed)
 
 void GearsystemCore::SetPhaser(int x, int y)
 {
+    if (GetSideBySide() != SideBySide_Off)
+    {
+        int width = 0;
+        int height = 0;
+        GetScreenSize(&width, &height);
+
+        if (x >= width)
+            x -= width;
+    }
+
     int y_adjust = m_pCartridge->IsPAL() ? GS_RESOLUTION_SMS_OVERSCAN_V_PAL : GS_RESOLUTION_SMS_OVERSCAN_V;
 
     switch (m_pVideo->GetOverscan())
@@ -1150,7 +1182,12 @@ bool GearsystemCore::LoadState(std::istream& stream)
     if (header.magic != GS_SAVESTATE_MAGIC || header.version < GS_SAVESTATE_MIN_VERSION || header.version > GS_SAVESTATE_VERSION)
     {
         Log("Save state header does not match current version, trying V1 format...");
-        return LoadStateV1(stream, size);
+
+        if (!LoadStateV1(stream, size))
+            return false;
+
+        ResetGlasses();
+        return true;
     }
 
 #if !defined(__LIBRETRO__)
@@ -1190,6 +1227,7 @@ bool GearsystemCore::LoadState(std::istream& stream)
     if (header.version >= 104)
         m_pMemory->GetBootromRule()->LoadState(stream, header.version);
     m_pProcessor->GetIOPOrts()->LoadState(stream, header.version);
+    ResetGlasses();
 
     return true;
 }
@@ -1627,6 +1665,11 @@ void GearsystemCore::Reset()
     m_pSmsIOPorts->GetMarkIIILink()->Rebase(m_link_cable_cycles);
     m_bPaused = false;
     m_master_clock_cycles = 0;
+    ResetGlasses();
+    m_iGlassesOverscanColor[0] = 0;
+    m_iGlassesOverscanColor[1] = 0;
+    memset(m_pGlassesBuffer[0], 0, GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN * sizeof(u16));
+    memset(m_pGlassesBuffer[1], 0, GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN * sizeof(u16));
 
     if (IsValidPointer(m_profiler))
         m_profiler->Reset();
@@ -1634,15 +1677,21 @@ void GearsystemCore::Reset()
 
 void GearsystemCore::RenderFrameBuffer(u8* finalFrameBuffer)
 {
+    if ((m_GlassesConfig >= GearsystemCore::GlassesSideBySideFull) && m_pCartridge->IsReady())
+    {
+        RenderGlasses(finalFrameBuffer);
+        return;
+    }
+
     if (m_pInput->IsPhaserEnabled())
     {
         Input::stPhaser* phaser = m_pInput->GetPhaser();
-        m_pVideo->DrawPhaserCrosshair(phaser->x, phaser->y);
+        m_pVideo->DrawPhaserCrosshair(m_pVideo->GetFrameBuffer(), phaser->x, phaser->y);
     }
 
     if (m_GlassesConfig != GearsystemCore::GlassesBothEyes)
     {
-        bool left = IsSetBit(m_pInput->GetGlassesRegistry(), 0);
+        bool left = IsSetBit(m_pInput->GetGlassesRegistry(), 0) != m_bGlassesSwapEyes;
 
         if ((m_GlassesConfig == GearsystemCore::GlassesLeftEye) && !left)
             return;
@@ -1650,8 +1699,11 @@ void GearsystemCore::RenderFrameBuffer(u8* finalFrameBuffer)
             return;
     }
 
-    int size = GetRenderFrameSize();
+    RenderFrame(m_pVideo->GetFrameBuffer(), finalFrameBuffer, GetRenderFrameSize());
+}
 
+void GearsystemCore::RenderFrame(u16* srcFrameBuffer, u8* dstFrameBuffer, int size, int overscanColor)
+{
     switch (m_pixelFormat)
     {
         case GS_PIXEL_RGB555:
@@ -1659,15 +1711,146 @@ void GearsystemCore::RenderFrameBuffer(u8* finalFrameBuffer)
         case GS_PIXEL_RGB565:
         case GS_PIXEL_BGR565:
         {
-            m_pVideo->Render16bit(m_pVideo->GetFrameBuffer(), finalFrameBuffer, m_pixelFormat, size, true);
+            m_pVideo->Render16bit(srcFrameBuffer, dstFrameBuffer, m_pixelFormat, size, true, overscanColor);
             break;
         }
         case GS_PIXEL_RGBA8888:
         case GS_PIXEL_BGRA8888:
         {
-            m_pVideo->Render32bit(m_pVideo->GetFrameBuffer(), finalFrameBuffer, m_pixelFormat, size, true);
+            m_pVideo->Render32bit(srcFrameBuffer, dstFrameBuffer, m_pixelFormat, size, true, overscanColor);
             break;
         }
+    }
+}
+
+void GearsystemCore::RenderGlasses(u8* finalFrameBuffer)
+{
+    int size = GetRenderFrameSize();
+    int buffer_size = GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN;
+    int left = m_bGlassesSwapEyes ? 1 : 0;
+    int right = left ^ 1;
+    bool crosshair = m_pInput->IsPhaserEnabled();
+    Input::stPhaser* phaser = m_pInput->GetPhaser();
+
+    if (m_GlassesConfig == GearsystemCore::GlassesAnaglyph)
+    {
+        int overscan_color = m_iGlassesOverscanColor[0];
+
+        if (m_iGlassesActiveFrames > 0)
+        {
+            u16 left_color = (u16)m_iGlassesOverscanColor[left];
+            u16 right_color = (u16)m_iGlassesOverscanColor[right];
+            u16 mixed_color = 0;
+            m_pVideo->MixAnaglyph(m_pGlassesBuffer[left], m_pGlassesBuffer[right], m_pGlassesFrame, buffer_size);
+            m_pVideo->MixAnaglyph(&left_color, &right_color, &mixed_color, 1);
+            overscan_color = mixed_color;
+        }
+        else
+            memcpy(m_pGlassesFrame, m_pGlassesBuffer[0], buffer_size * sizeof(u16));
+
+        if (crosshair)
+            m_pVideo->DrawPhaserCrosshair(m_pGlassesFrame, phaser->x, phaser->y);
+
+        RenderFrame(m_pGlassesFrame, finalFrameBuffer, size, overscan_color);
+        return;
+    }
+
+    int width = 0;
+    int height = 0;
+    GetScreenSize(&width, &height);
+
+    bool bpp32 = (m_pixelFormat == GS_PIXEL_RGBA8888) || (m_pixelFormat == GS_PIXEL_BGRA8888);
+    int row_size = width * (bpp32 ? 4 : 2);
+
+    for (int eye = 0; eye < 2; eye++)
+    {
+        int index = (eye == 0) ? left : right;
+        u16* src = m_pGlassesBuffer[index];
+
+        if (crosshair)
+        {
+            memcpy(m_pGlassesFrame, src, buffer_size * sizeof(u16));
+            m_pVideo->DrawPhaserCrosshair(m_pGlassesFrame, phaser->x, phaser->y);
+            src = m_pGlassesFrame;
+        }
+
+        RenderFrame(src, m_pGlassesOutput, size, m_iGlassesOverscanColor[index]);
+
+        u8* dst = finalFrameBuffer + (eye * row_size);
+
+        for (int y = 0; y < height; y++)
+            memcpy(dst + (y * row_size * 2), m_pGlassesOutput + (y * row_size), row_size);
+    }
+}
+
+void GearsystemCore::UpdateGlasses()
+{
+    bool left = IsSetBit(m_pInput->GetGlassesRegistry(), 0);
+    bool was_active = m_iGlassesActiveFrames > 0;
+    int size = GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN * sizeof(u16);
+    u16* frame = m_pVideo->GetFrameBuffer();
+
+    if ((left != m_bGlassesLastLeft) && !IsNativeGameGearMode())
+        m_iGlassesActiveFrames = GS_GLASSES_ACTIVE_FRAMES;
+    else if (m_iGlassesActiveFrames > 0)
+        m_iGlassesActiveFrames--;
+
+    m_bGlassesLastLeft = left;
+
+    int overscan_color = m_pVideo->GetOverscanColor();
+
+    if (was_active && (m_iGlassesActiveFrames > 0))
+    {
+        memcpy(m_pGlassesBuffer[left ? 0 : 1], frame, size);
+        m_iGlassesOverscanColor[left ? 0 : 1] = overscan_color;
+    }
+    else
+    {
+        memcpy(m_pGlassesBuffer[0], frame, size);
+        memcpy(m_pGlassesBuffer[1], frame, size);
+        m_iGlassesOverscanColor[0] = overscan_color;
+        m_iGlassesOverscanColor[1] = overscan_color;
+    }
+}
+
+void GearsystemCore::ResetGlasses()
+{
+    m_bGlassesLastLeft = IsSetBit(m_pInput->GetGlassesRegistry(), 0);
+    m_iGlassesActiveFrames = 0;
+}
+
+GS_SideBySide GearsystemCore::GetSideBySide()
+{
+    if (!m_pCartridge->IsReady())
+        return SideBySide_Off;
+    if (m_GlassesConfig == GearsystemCore::GlassesSideBySideFull)
+        return SideBySide_Full;
+    if (m_GlassesConfig == GearsystemCore::GlassesSideBySideHalf)
+        return SideBySide_Half;
+
+    return SideBySide_Off;
+}
+
+void GearsystemCore::GetScreenSize(int* width, int* height)
+{
+    if (m_pCartridge->IsGameGear() && !m_pCartridge->IsGameGearInSMSMode())
+    {
+        *width = GS_RESOLUTION_GG_WIDTH;
+        *height = GS_RESOLUTION_GG_HEIGHT;
+        return;
+    }
+
+    *width = GS_RESOLUTION_SMS_WIDTH - m_pVideo->GetHideLeftBarOffset();
+    *height = m_pVideo->IsExtendedMode224() ? GS_RESOLUTION_SMS_HEIGHT_EXTENDED : GS_RESOLUTION_SMS_HEIGHT;
+
+    if (!m_pCartridge->IsGameGear())
+    {
+        if (m_pVideo->GetOverscan() == Video::OverscanFull284)
+            *width = GS_RESOLUTION_SMS_WIDTH + GS_RESOLUTION_SMS_OVERSCAN_H_284_L + GS_RESOLUTION_SMS_OVERSCAN_H_284_R;
+        if (m_pVideo->GetOverscan() == Video::OverscanFull320)
+            *width = GS_RESOLUTION_SMS_WIDTH + GS_RESOLUTION_SMS_OVERSCAN_H_320_L + GS_RESOLUTION_SMS_OVERSCAN_H_320_R;
+        if (m_pVideo->GetOverscan() != Video::OverscanDisabled)
+            *height = GS_RESOLUTION_SMS_HEIGHT + (2 * (m_pCartridge->IsPAL() ? GS_RESOLUTION_SMS_OVERSCAN_V_PAL : GS_RESOLUTION_SMS_OVERSCAN_V));
     }
 }
 

@@ -122,6 +122,8 @@ typedef int64_t s64;
 #define GS_RESOLUTION_GG_Y_OFFSET 24
 #define GS_RESOLUTION_GG_Y_OFFSET_EXTENDED 40
 
+#define GS_GLASSES_ACTIVE_FRAMES 8
+
 #define GS_MASTER_CLOCK_NTSC 3579545
 #define GS_LINES_PER_FRAME_NTSC 262
 #define GS_FRAMES_PER_SECOND_NTSC 60
@@ -181,6 +183,13 @@ enum GS_Region
     Region_PAL
 };
 
+enum GS_SideBySide
+{
+    SideBySide_Off,
+    SideBySide_Full,
+    SideBySide_Half
+};
+
 struct GS_RuntimeInfo
 {
     int screen_width;
@@ -198,6 +207,7 @@ struct GS_RuntimeInfo
     u8 border_color[3];
     bool border_valid;
     int system_type;
+    GS_SideBySide side_by_side;
 };
 
 enum GS_Disassembler_Syntax

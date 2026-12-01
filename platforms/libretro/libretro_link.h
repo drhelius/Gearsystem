@@ -30,7 +30,7 @@
 struct LibretroInstance
 {
     GearsystemCore* core;
-    u16 frame_buffer[GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN];
+    u16 frame_buffer[GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * 2 * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN];
     s16 audio_buffer[GS_AUDIO_BUFFER_SIZE];
     int sample_count;
 };

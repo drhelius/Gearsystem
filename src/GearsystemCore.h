@@ -67,7 +67,10 @@ public:
     {
         GlassesBothEyes,
         GlassesLeftEye,
-        GlassesRightEye
+        GlassesRightEye,
+        GlassesSideBySideFull,
+        GlassesSideBySideHalf,
+        GlassesAnaglyph
     };
 
     struct GS_Debug_Run
@@ -124,7 +127,7 @@ public:
     Audio* GetAudio();
     Video* GetVideo();
     Input* GetInput();
-    void SetGlassesConfig(GlassesConfig config);
+    void SetGlassesConfig(GlassesConfig config, bool swap_eyes = false);
     u64 GetMasterClockCycles();
     void SetMasterClockCycles(u64 cycles);
     void SetLinkCableCallbacks(GS_LinkCable_Publish_Callback publish_callback,
@@ -154,6 +157,12 @@ private:
     bool LoadStateV1(std::istream& stream, size_t size);
     std::string GetSaveStatePath(const char* path, int index);
     int GetRenderFrameSize();
+    void GetScreenSize(int* width, int* height);
+    GS_SideBySide GetSideBySide();
+    void RenderFrame(u16* srcFrameBuffer, u8* dstFrameBuffer, int size, int overscanColor = -1);
+    void RenderGlasses(u8* finalFrameBuffer);
+    void UpdateGlasses();
+    void ResetGlasses();
 
 private:
     Memory* m_pMemory;
@@ -191,6 +200,13 @@ private:
     bool m_bPaused;
     GS_Color_Format m_pixelFormat;
     GlassesConfig m_GlassesConfig;
+    bool m_bGlassesSwapEyes;
+    bool m_bGlassesLastLeft;
+    int m_iGlassesActiveFrames;
+    u16* m_pGlassesBuffer[2];
+    int m_iGlassesOverscanColor[2];
+    u16* m_pGlassesFrame;
+    u8* m_pGlassesOutput;
     u64 m_master_clock_cycles;
     u64 m_link_cable_cycles;
     GS_LinkCable_Protocol m_link_cable_protocol;
@@ -226,6 +242,10 @@ INLINE bool GearsystemCore::RunCycle(u8* frame_buffer, unsigned int& clock_cycle
 
     bool vblank = m_pVideo->Tick(clock_cycles);
     m_pAudio->Tick(clock_cycles);
+
+    if (vblank && (m_GlassesConfig >= GlassesSideBySideFull))
+        UpdateGlasses();
+
     return vblank;
 }
 
