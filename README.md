@@ -114,6 +114,7 @@ Don't hesitate to report bugs or ask for new features by [opening an issue](http
 - Gear-to-Gear cable support for two local desktop processes, including serial and parallel communication.
 - Mark III Joy-Joy cable support for two local desktop processes.
 - Light Phaser and Paddle Control support.
+- SegaScope 3-D Glasses support: single eye, side by side (full or half) for VR headsets, XR glasses and 3D TVs, and red/cyan anaglyph.
 - Internal database for ROM detection.
 - Battery powered RAM save support.
 - Save states with preview and rewind support.

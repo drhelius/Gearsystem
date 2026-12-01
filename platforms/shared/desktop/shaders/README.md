@@ -176,7 +176,9 @@ Master System, Game Gear and SG-1000 video uniforms, updated every frame:
   `Video > Overscan` set to `Disabled` or `Top+Bottom`, `Full (284 width)` and `Full (320 width)`, plus `8` when the
   column is blanked. `y` is `0` with `Overscan` `Disabled`, otherwise `24` at 60 Hz or `48` at 50 Hz, minus `16` in the
   224-line mode. `width` is `256`, or `248` without the left column. `height` is `192`, or `224` in the 224-line mode.
-  On Game Gear it is the whole frame.
+  On Game Gear it is the whole frame. With `Video > 3D Glasses` set to `Side by Side (Full)` or `Side by Side (Half)`,
+  `Original` holds both eyes side by side, with the left eye in the left half. `ActiveRegion` and `ChromaPhase`
+  describe the left eye, and the right eye starts at `OriginalSize.x / 2`.
 - `vec4 BorderColor`: the backdrop color selected by VDP register 7, as `vec4(r, g, b, 1)`. It is the color of the
   overscan border and of the blanked left column. It comes from the palette the core uses in the current video mode:
   entry `16 + (register 7 & 15)` of the VDP color RAM in Master System graphics, or entry `register 7 & 15` of the
