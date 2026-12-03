@@ -163,6 +163,7 @@ Options:
       --mcp-stdio             Auto-start MCP server with stdio transport
       --mcp-http              Auto-start MCP server with HTTP transport
       --mcp-router            Enable compact MCP tool routing
+      --mcp-pretty            Indent MCP tool results as readable JSON
       --mcp-http-address A    HTTP bind address (default: 127.0.0.1)
       --mcp-http-port N       HTTP port for MCP server (default: 7777)
       --headless              Run without GUI (requires MCP or Link Cable)
