@@ -141,6 +141,34 @@ Get a desktop build of Gearsystem from the [downloads](README.md#downloads) or [
 - **Linux:** `/path/to/gearsystem`
 - **Windows:** `C:/path/to/gearsystem.exe`
 
+### Plugin
+
+The Gearsystem plugin sets up the MCP server and installs the [Agent Skills](skills/README.md) in one step. It finds
+Gearsystem by itself, see the [plugin requirements](https://github.com/drhelius/agent-plugins#requirements).
+
+- **Claude Code:**
+
+  ```bash
+  claude plugin marketplace add drhelius/agent-plugins
+  claude plugin install gearsystem@drhelius
+  ```
+
+- **Codex:**
+
+  ```bash
+  codex plugin marketplace add drhelius/agent-plugins
+  codex plugin add gearsystem@drhelius
+  ```
+
+- **GitHub Copilot CLI:**
+
+  ```bash
+  copilot plugin marketplace add drhelius/agent-plugins
+  copilot plugin install gearsystem@drhelius
+  ```
+
+Use the manual setup below for HTTP mode, options such as `--headless` or `--mcp-router`, or other clients.
+
 ### STDIO Mode with Claude Code
 
 1. **Add the Gearsystem MCP server** using the CLI:
