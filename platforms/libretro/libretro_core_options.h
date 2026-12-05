@@ -154,6 +154,23 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "Auto"
     },
     {
+        "gearsystem_cpu_overclock",
+        "CPU Overclock",
+        NULL,
+        "Run the emulated CPU faster than the original hardware. This may break game logic, timing or music.",
+        NULL,
+        "system",
+        {
+            { "100% (Normal)", NULL },
+            { "125%",          NULL },
+            { "150%",          NULL },
+            { "200%",          NULL },
+            { "300%",          NULL },
+            { NULL, NULL },
+        },
+        "100% (Normal)"
+    },
+    {
         "gearsystem_bios_sms",
         "Master System BIOS (restart)",
         NULL,

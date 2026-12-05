@@ -1264,6 +1264,15 @@ static void apply_variables(GearsystemCore* core)
 {
     struct retro_variable var = {0};
 
+    var.key = "gearsystem_cpu_overclock";
+    var.value = NULL;
+    int cpu_overclock = 100;
+
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+        cpu_overclock = atoi(var.value);
+
+    core->SetCpuOverclock(cpu_overclock);
+
     var.key = "gearsystem_up_down_allowed";
     var.value = NULL;
 

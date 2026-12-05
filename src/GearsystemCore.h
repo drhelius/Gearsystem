@@ -128,6 +128,7 @@ public:
     Video* GetVideo();
     Input* GetInput();
     void SetGlassesConfig(GlassesConfig config, bool swap_eyes = false);
+    void SetCpuOverclock(int percent);
     u64 GetMasterClockCycles();
     void SetMasterClockCycles(u64 cycles);
     void SetLinkCableCallbacks(GS_LinkCable_Publish_Callback publish_callback,
@@ -231,7 +232,10 @@ INLINE bool GearsystemCore::RunCycle(u8* frame_buffer, unsigned int& clock_cycle
     else if (markiii_link)
         markiii->BeginLinkInstruction(m_link_cable_cycles);
 
-    clock_cycles = step_debugger ? m_pProcessor->RunInstruction() : m_pProcessor->RunFor(1);
+    if (step_debugger)
+        clock_cycles = m_pProcessor->RunInstruction();
+    else
+        clock_cycles = m_pProcessor->ScaleCycles(m_pProcessor->RunFor(1));
     m_master_clock_cycles += clock_cycles;
     m_link_cable_cycles += clock_cycles;
 

@@ -68,6 +68,8 @@ Processor::Processor(Memory* pMemory)
     m_run_to_breakpoint_requested = false;
     m_disassembler_syntax = GS_Disassembler_Syntax_Gearsystem;
     m_debug_next_irq = 1;
+    m_overclock_ratio = 0;
+    m_overclock_fraction = 0;
 
     m_ProcessorState.AF = &AF;
     m_ProcessorState.BC = &BC;
@@ -150,7 +152,26 @@ void Processor::Reset(bool cycleAccurateHalt)
     m_run_to_breakpoint_requested = false;
     ClearDisassemblerCallStack();
     m_debug_next_irq = 1;
+    m_overclock_fraction = 0;
     ResetVBlankWatch();
+}
+
+void Processor::SetOverclock(int percent)
+{
+    percent = std::max(100, std::min(percent, 300));
+    m_overclock_ratio = (percent > 100) ? (u32)((100 << 16) / percent) : 0;
+    m_overclock_fraction = 0;
+}
+
+u32 Processor::ScaleCycles(u32 cpu_cycles)
+{
+    if (m_overclock_ratio == 0)
+        return cpu_cycles;
+
+    m_overclock_fraction += cpu_cycles * m_overclock_ratio;
+    u32 cycles = m_overclock_fraction >> 16;
+    m_overclock_fraction &= 0xFFFF;
+    return cycles;
 }
 
 void Processor::SetIOPOrts(IOPorts* pIOPorts)

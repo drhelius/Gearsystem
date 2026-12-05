@@ -447,6 +447,11 @@ Processor* GearsystemCore::GetProcessor()
     return m_pProcessor;
 }
 
+void GearsystemCore::SetCpuOverclock(int percent)
+{
+    m_pProcessor->SetOverclock(percent);
+}
+
 Audio* GearsystemCore::GetAudio()
 {
     return m_pAudio;

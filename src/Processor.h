@@ -94,6 +94,8 @@ public:
     void Reset(bool cycleAccurateHalt = false);
     u32 RunFor(u32 tstates);
     u32 RunInstruction();
+    u32 ScaleCycles(u32 cpu_cycles);
+    void SetOverclock(int percent);
     void InjectTStates(u32 tstates);
     void RequestINT(bool assert);
     void RequestNMI();
@@ -204,6 +206,8 @@ private:
     std::stack<GS_CallStackEntry> m_disassembler_call_stack;
     GS_Disassembler_Syntax m_disassembler_syntax;
     s32 m_debug_next_irq;
+    u32 m_overclock_ratio;
+    u32 m_overclock_fraction;
 
     struct ProActionReplayCode
     {
