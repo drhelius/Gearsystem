@@ -1983,12 +1983,12 @@ static void add_symbol_popup(void)
 
     if (ImGui::BeginPopupModal("Add Symbol", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        static char address[8] = "";
+        static char address[10] = "";
         static char name[32] = "";
         static bool symbol_modified = false;
 
         if (!symbol_modified && selected_address >= 0 && selected_bank >= 0)
-            snprintf(address, 8, "%02X:%04X", selected_bank, selected_address);
+            snprintf(address, 10, "%02X:%04X", (u16)selected_bank, (u16)selected_address);
 
         ImGui::Text("Name:");
         ImGui::PushItemWidth(200);ImGui::SetItemDefaultFocus();
