@@ -438,7 +438,7 @@ json McpServer::BuildToolList()
             {"properties", {
                 {"stop_at_start", {
                     {"type", "boolean"},
-                    {"description", "Stop in the debugger before the first instruction; the answer's paused tells. Default: the Start Paused setting."}
+                    {"description", "Stop before the first instruction, in the debugger when it is on; the answer's paused tells. Default: the Start Paused setting."}
                 }}
             }},
             {"additionalProperties", false}
@@ -884,7 +884,7 @@ json McpServer::BuildToolList()
                 }},
                 {"stop_at_start", {
                     {"type", "boolean"},
-                    {"description", "Stop in the debugger before the first instruction; the answer's paused tells. Default: the Start Paused setting."}
+                    {"description", "Stop before the first instruction, in the debugger when it is on; the answer's paused tells. Default: the Start Paused setting."}
                 }}
             }},
             {"required", json::array({"file_path"})}
@@ -2283,6 +2283,8 @@ json McpServer::ExecuteCommand(const std::string& toolName, const json& argument
     {
         bool enabled = arguments["enabled"];
         emu_debug_irq_breakpoints = enabled;
+        if (enabled)
+            emu_debug_enable();
         return {{"success", true}, {"irq_breakpoints_enabled", enabled}};
     }
     // Memory
