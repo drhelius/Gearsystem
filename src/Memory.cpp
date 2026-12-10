@@ -49,7 +49,7 @@ Memory::Memory(Cartridge* pCartridge)
     m_bBootromGGLoaded = false;
     m_MediaSlot = CartridgeSlot;
     m_DesiredMediaSlot = CartridgeSlot;
-    m_StoredMediaSlot = ExpansionSlot;
+    m_StoredMediaSlot = CartridgeSlot;
     m_bGameGear = false;
     m_iBootromBankCountSMS = 1;
     m_iBootromBankCountGG = 1;
