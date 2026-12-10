@@ -200,7 +200,6 @@ void Memory::LoadState(std::istream& stream, int version)
 
         m_MediaSlot = ValidateMediaSlot(mediaSlot, m_MediaSlot);
         m_DesiredMediaSlot = ValidateMediaSlot(desiredMediaSlot, m_DesiredMediaSlot);
-        m_StoredMediaSlot = ValidateMediaSlot(storedMediaSlot, m_StoredMediaSlot);
 
         if (oldSlot != m_MediaSlot)
             ResetDisassemblerRecords();
