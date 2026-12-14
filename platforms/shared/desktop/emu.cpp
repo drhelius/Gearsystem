@@ -626,7 +626,8 @@ bool emu_save_state_slot(int index)
 
     const char* dir = get_configurated_dir(config_emulator.savestates_dir_option, config_emulator.savestates_path.c_str());
     bool saved = gearsystem->SaveState(dir, index, true);
-    update_savestates_data();
+    if (index > 0)
+        update_savestates_data();
     return saved;
 }
 
@@ -635,11 +636,28 @@ bool emu_load_state_slot(int index)
     if (emu_is_empty())
         return false;
 
-    emu_link_cable_stop();
     const char* dir = get_configurated_dir(config_emulator.savestates_dir_option, config_emulator.savestates_path.c_str());
+    GS_SaveState_Header header = {};
+    if (index == 0 && !gearsystem->GetSaveStateHeader(index, dir, &header))
+        return false;
 
+    emu_link_cable_stop();
     if (!gearsystem->LoadState(dir, index))
         return false;
+
+    if (index == 0 && emu_is_paused() && header.screenshot_size > 0)
+    {
+        GS_RuntimeInfo runtime;
+        gearsystem->GetRuntimeInfo(runtime);
+        if (header.screenshot_width == runtime.screen_width && header.screenshot_height == runtime.screen_height &&
+            header.screenshot_size == (u32)(runtime.screen_width * runtime.screen_height * 4))
+        {
+            GS_SaveState_Screenshot screenshot = {};
+            screenshot.data = emu_frame_buffer;
+            screenshot.size = header.screenshot_size;
+            gearsystem->GetSaveStateScreenshot(index, dir, &screenshot);
+        }
+    }
 
     emu_debug_state_restored();
     events_sync_input();

@@ -103,7 +103,7 @@ void gui_action_reload_rom(void)
     {
         char rom_path[4096];
         strncpy_fit(rom_path, emu_get_core()->GetCartridge()->GetFilePath(), sizeof(rom_path));
-        gui_load_rom(rom_path);
+        gui_load_rom(rom_path, NULL, gui_RomLoadReload);
     }
 }
 
