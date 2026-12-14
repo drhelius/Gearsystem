@@ -300,7 +300,7 @@ static void menu_gearsystem(void)
             ImGui::Separator();
             ImGui::MenuItem("Auto Save State", "", &config_emulator.auto_save_state);
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Save to a separate slot when opening another ROM or quitting.");
+                ImGui::SetTooltip("Save to a dedicated slot when opening another ROM or quitting.");
 
             ImGui::MenuItem("Auto Load State", "", &config_emulator.auto_load_state);
             if (ImGui::IsItemHovered())
