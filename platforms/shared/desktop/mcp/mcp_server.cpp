@@ -81,6 +81,11 @@ void McpServer::Run()
             }
             else
             {
+                if (resp->result.contains("__mcp_audio"))
+                {
+                    mcpResult["content"].push_back(std::move(resp->result["__mcp_audio"]));
+                    resp->result.erase("__mcp_audio");
+                }
                 mcpResult["content"].push_back({
                     {"type", "text"},
                     {"text", mcp_result_text(resp->result)}
@@ -316,7 +321,7 @@ void McpServer::HandleInitialize(const json& request)
         {"serverInfo", {
             {"name", "gearsystem-mcp-server"},
             {"title", GS_TITLE " MCP Server"},
-            {"description", "Debug/control " GS_TITLE " SMS/Game Gear/SG-1000: execution, breakpoints, memory, Z80 CPU, VDP, SN76489 PSG, YM2413 FM, Gear-to-Gear and Mark III link cables, disassembly, symbols, sprites, save states, rewind, input, screenshots, video recording."},
+            {"description", "Debug/control " GS_TITLE " SMS/Game Gear/SG-1000: execution, breakpoints, memory, Z80 CPU, VDP, SN76489 PSG, YM2413 FM, Gear-to-Gear and Mark III link cables, disassembly, symbols, sprites, save states, rewind, input, screenshots, audio samples, video recording."},
             {"version", GS_VERSION}
         }}
     };
@@ -324,7 +329,7 @@ void McpServer::HandleInitialize(const json& request)
     response["result"]["instructions"] =
         "Use this server for Master System, Game Gear, and SG-1000 game debugging, reverse engineering, "
         "memory inspection, Z80 tracing, breakpoints, VDP, SN76489 PSG, YM2413 FM, Gear-to-Gear and Mark III link cables, sprites, save states, "
-        "rewind, input, screenshots, and video recording.";
+        "rewind, input, screenshots, audio samples, and video recording.";
 
     if (g_mcp_router_enabled)
     {
@@ -808,6 +813,33 @@ json McpServer::BuildToolList()
         {"annotations", {{"readOnlyHint", false}, {"destructiveHint", false}, {"idempotentHint", true}, {"openWorldHint", false}}},
         {"inputSchema", {
             {"type", "object"},
+            {"additionalProperties", false}
+        }}
+    });
+
+    tools.push_back({
+        {"name", "get_audio_samples"},
+        {"title", "Get Audio Samples"},
+        {"description", "Read recent mixed stereo audio without advancing. Each executed update has a frame number, "
+            "frame_completed, offset and count in individual interleaved S16LE samples (L,R). A partial first update "
+            "has source_offset. Pass last_update as after_update for deltas. Check truncated and discontinuity."},
+        {"annotations", {{"readOnlyHint", true}, {"destructiveHint", false}, {"idempotentHint", true}, {"openWorldHint", false}}},
+        {"inputSchema", {
+            {"type", "object"},
+            {"properties", {
+                {"format", {
+                    {"type", "string"}, {"enum", json::array({"wav", "pcm", "stats"})}, {"default", "wav"},
+                    {"description", "WAV or raw PCM audio plus JSON metadata, or stats only (peak, RMS, clipping, balance)."}
+                }},
+                {"duration_ms", {
+                    {"type", "integer"}, {"minimum", 1}, {"maximum", 2000},
+                    {"description", "Latest milliseconds (default 500). Omit when using after_update."}
+                }},
+                {"after_update", {
+                    {"type", "integer"}, {"minimum", 0},
+                    {"description", "Only updates after this cursor, up to 2 seconds or 512 updates. Scoped to this server."}
+                }}
+            }},
             {"additionalProperties", false}
         }}
     });
@@ -2518,6 +2550,10 @@ json McpServer::ExecuteCommand(const std::string& toolName, const json& argument
     else if (normalizedTool == "reset_link_cable_metrics")
     {
         return m_debugAdapter.ResetLinkCableMetrics();
+    }
+    else if (normalizedTool == "get_audio_samples")
+    {
+        return m_audio.Read(arguments);
     }
     else if (normalizedTool == "get_screenshot")
     {
