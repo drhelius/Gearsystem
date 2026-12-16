@@ -45,6 +45,7 @@
 
 static GearsystemCore* gearsystem;
 static s16* audio_buffer;
+static bool host_audio_enabled;
 static McpManager* mcp_manager;
 static LinkCableManager* link_cable_manager;
 static bool link_cable_transport_active;
@@ -110,7 +111,7 @@ static void link_cable_sync_callback(u64 cycle, u32 lead_cycles, void* user_data
 static void link_cable_suspend_hardware(void);
 static void link_cable_resume_hardware(void);
 
-bool emu_init(void)
+bool emu_init(bool host_audio)
 {
     emu_frame_buffer = new u8[SYSTEM_TEXTURE_WIDTH * SYSTEM_TEXTURE_HEIGHT * 4];
     audio_buffer = new s16[GS_AUDIO_BUFFER_SIZE];
@@ -130,7 +131,9 @@ bool emu_init(void)
     gearsystem->SetLinkCableCallbacks(link_cable_publish_callback, link_cable_sample_callback,
         link_cable_poll_callback, link_cable_fence_callback, link_cable_sync_callback, link_cable_manager);
 
-    sound_queue_init();
+    host_audio_enabled = host_audio;
+    if (host_audio_enabled)
+        sound_queue_init();
 
     for (int i = 0; i < 5; i++)
         InitPointer(emu_savestates_screenshots[i].data);
@@ -581,6 +584,9 @@ void emu_audio_reset(void)
 
 void emu_audio_restart(void)
 {
+    if (!host_audio_enabled)
+        return;
+
     sound_queue_stop();
     sound_queue_start(GS_AUDIO_SAMPLE_RATE, 2, GS_AUDIO_QUEUE_SIZE, config_audio.buffer_count);
 }

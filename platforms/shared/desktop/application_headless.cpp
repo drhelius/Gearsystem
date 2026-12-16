@@ -54,14 +54,13 @@ int application_headless_init(const ApplicationParams& params)
         return 1;
     }
 
-    if (!emu_init())
+    if (!emu_init(false))
     {
         Error("Failed to initialize emulator");
         return 2;
     }
 
     emu_set_overscan(config_debug.debug ? config_debug.overscan : config_video.overscan);
-    emu_audio_mute(true);
 
     gui_debug_init();
 
