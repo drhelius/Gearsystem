@@ -290,9 +290,9 @@ int main(int argc, char* argv[])
         {
             application_headless_mainloop();
             application_headless_destroy();
+            config_write();
         }
 
-        config_write();
         config_destroy();
 
         return ret;
@@ -311,7 +311,9 @@ int main(int argc, char* argv[])
 
     application_destroy();
 
-    config_write();
+    if (ret == 0)
+        config_write();
+
     config_destroy();
 
     return ret;
