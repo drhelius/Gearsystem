@@ -313,25 +313,69 @@ bool display_should_run_catch_up_frame(void)
     return true;
 }
 
-void display_recreate_gl_context(void)
+static bool display_init_gl_context(SDL_GLContext context)
 {
-    ogl_renderer_destroy();
-    ImGui_ImplSDL3_Shutdown();
-
-    SDL_GLContext old_context = display_gl_context;
-    display_gl_context = SDL_GL_CreateContext(application_sdl_window);
-
-    if (display_gl_context)
+    if (!SDL_GL_MakeCurrent(application_sdl_window, context))
     {
-        SDL_GL_MakeCurrent(application_sdl_window, display_gl_context);
-        SDL_GL_DestroyContext(old_context);
-
-        last_vsync_state = -1;
-        display_use_vsync_if_enabled();
-
-        ImGui_ImplSDL3_InitForOpenGL(application_sdl_window, display_gl_context);
-        ogl_renderer_init();
+        Error("Could not bind OpenGL context: %s", SDL_GetError());
+        return false;
     }
+
+    if (!ImGui_ImplSDL3_InitForOpenGL(application_sdl_window, context))
+    {
+        Error("Failed to initialize ImGui for SDL3");
+        return false;
+    }
+
+    if (!ogl_renderer_init())
+    {
+        Error("Failed to initialize renderer");
+        ImGui_ImplSDL3_Shutdown();
+        return false;
+    }
+
+    return true;
+}
+
+bool display_recreate_gl_context(void)
+{
+    SDL_GLContext candidate = SDL_GL_CreateContext(application_sdl_window);
+
+    if (!candidate || !SDL_GL_MakeCurrent(application_sdl_window, candidate) ||
+        !SDL_GL_MakeCurrent(application_sdl_window, display_gl_context))
+    {
+        Error("Could not switch OpenGL contexts: %s", SDL_GetError());
+        if (candidate)
+            SDL_GL_DestroyContext(candidate);
+
+        if (SDL_GL_GetCurrentContext() != display_gl_context &&
+            !SDL_GL_MakeCurrent(application_sdl_window, display_gl_context))
+        {
+            ImGui_ImplSDL3_Shutdown();
+            return false;
+        }
+    }
+    else
+    {
+        ogl_renderer_destroy();
+        ImGui_ImplSDL3_Shutdown();
+
+        if (display_init_gl_context(candidate))
+        {
+            SDL_GL_DestroyContext(display_gl_context);
+            display_gl_context = candidate;
+        }
+        else
+        {
+            SDL_GL_DestroyContext(candidate);
+            if (!display_init_gl_context(display_gl_context))
+                return false;
+        }
+    }
+
+    last_vsync_state = -1;
+    display_use_vsync_if_enabled();
+    return true;
 }
 
 static bool display_is_vrr_enabled(void)
