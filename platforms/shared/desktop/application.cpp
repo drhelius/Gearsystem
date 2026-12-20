@@ -620,7 +620,8 @@ static void sdl_events(void)
             if (!file_dialog_active && !is_captured_mouse_event(&event))
                 ImGui_ImplSDL3_ProcessEvent(&event);
 
-            if ((event.type == SDL_EVENT_KEY_UP) || (!file_dialog_active && !ImGui::GetIO().WantCaptureKeyboard))
+            if (event.type == SDL_EVENT_KEY_UP ||
+                (!file_dialog_active && !gui_entry_popup_active && !ImGui::GetIO().WantCaptureKeyboard))
                 events_shortcuts(&event);
 
             if (!file_dialog_active)
