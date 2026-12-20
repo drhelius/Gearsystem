@@ -78,6 +78,10 @@ public:
     MemoryRule* GetBootromRule();
     void SetMediaSlot(MediaSlots slot);
     MediaSlots GetCurrentSlot();
+    bool IsCartridgeMapped() const
+    {
+        return m_MediaSlot == m_DesiredMediaSlot;
+    }
     u32 GetPhysicalAddress(u16 address);
     u16 GetBank(u16 address);
 
