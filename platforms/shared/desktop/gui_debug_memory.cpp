@@ -31,6 +31,7 @@
 
 static MemEditor mem_edit[MEMORY_EDITOR_MAX];
 static int mem_edit_select = -1;
+static bool reveal_memory = false;
 static int current_mem_edit = 0;
 static char set_value_buffer[5] = { };
 static const int DEBUG_MEMORY_MAX_SETTINGS_RECORDS = 0x10000;
@@ -78,6 +79,8 @@ void gui_debug_memory_destroy(void)
 
 void gui_debug_memory_reset(void)
 {
+    mem_edit_select = -1;
+    reveal_memory = false;
     GearsystemCore* core = emu_get_core();
     Memory* memory = core->GetMemory();
     Cartridge* cart = core->GetCartridge();
@@ -93,7 +96,9 @@ void gui_debug_memory_reset(void)
     mem_edit[MEMORY_EDITOR_ROM0].Reset(slot0_label, memory->GetCurrentRule()->GetPage(0), 0x4000, 0);
     mem_edit[MEMORY_EDITOR_ROM1].Reset(slot1_label, memory->GetCurrentRule()->GetPage(1), 0x4000, 0x4000);
     mem_edit[MEMORY_EDITOR_ROM2_CODEMASTERS].Reset(slot2_label, memory->GetCurrentRule()->GetPage(2), 0x2000, 0x8000);
-    mem_edit[MEMORY_EDITOR_EXT_RAM].Reset("EXT RAM", memory->GetCurrentRule()->GetRamBanks(), 0x2000, 0xA000);
+    u8* ext_ram = cart->GetType() == Cartridge::CartridgeCodemastersMapper ?
+        memory->GetCurrentRule()->GetCartRam() : memory->GetCurrentRule()->GetRamBanks();
+    mem_edit[MEMORY_EDITOR_EXT_RAM].Reset("EXT RAM", ext_ram, 0x2000, 0xA000);
     mem_edit[MEMORY_EDITOR_ROM2].Reset(slot2_label, memory->GetCurrentRule()->GetPage(2), 0x4000, 0x8000);
     bool sg1000 = cart->IsSG1000();
     int ram_size = sg1000 ? 0x400 : 0x4000;
@@ -124,6 +129,13 @@ void gui_debug_window_memory(void)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f);
     ImGui::SetNextWindowPos(ImVec2(60, 60), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(670, 330), ImGuiCond_FirstUseEver);
+
+    if (reveal_memory)
+    {
+        reveal_memory = false;
+        ImGui::SetNextWindowCollapsed(false);
+        ImGui::SetNextWindowFocus();
+    }
 
     ImGui::Begin("Memory Editor", &config_debug.show_memory, ImGuiWindowFlags_MenuBar);
 
@@ -241,6 +253,7 @@ void gui_debug_memory_select_all(void)
 
 void gui_debug_memory_goto(int editor, int address)
 {
+    reveal_memory = true;
     config_debug.show_memory = true;
     mem_edit_select = editor;
     mem_edit[mem_edit_select].JumpToAddress(address);

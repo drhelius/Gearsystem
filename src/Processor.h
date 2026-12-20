@@ -106,7 +106,7 @@ public:
     ProcessorState* GetState();
     void SetDisassemblerSyntax(GS_Disassembler_Syntax syntax);
     void DisassembleNextOPCode();
-    void PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 address);
+    void PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 address, bool preview = false);
     void InvalidateOverlappingRecords(u16 address, u8 opcode_size);
     void DisassembleAhead(int count);
     void DisassembleAhead(u16 start_address, int count, int depth);

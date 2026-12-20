@@ -597,7 +597,7 @@ void Processor::SetDisassemblerOperand(GS_Disassembler_Record* record, u16 addre
     SetDisassemblerOperandText(record, text);
 }
 
-void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 address)
+void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 address, bool preview)
 {
 #if !defined(GS_DISABLE_DISASSEMBLER)
 
@@ -618,7 +618,7 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
     record->operand_offset = 0;
     record->operand_length = 0;
 
-    if (m_debug_next_irq > 0)
+    if (!preview && m_debug_next_irq > 0)
     {
         record->irq = m_debug_next_irq;
         m_debug_next_irq = 0;
@@ -626,7 +626,7 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
 
     std::vector<u8> bytes;
     u16 opcode_temp_addr = address;
-    u8 opcode_temp = m_pMemory->DebugRetrieve(opcode_temp_addr);
+    u8 opcode_temp = preview ? record->opcodes[0] : m_pMemory->DebugRetrieve(opcode_temp_addr);
     u8 ddfd_mod = 0;
     int first = 0;
 
@@ -636,11 +636,18 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
         bytes.push_back(opcode_temp);
         opcode_temp_addr++;
         first++;
-        opcode_temp = m_pMemory->DebugRetrieve(opcode_temp_addr);
+        if (preview && first >= (int)sizeof(record->opcodes))
+            return;
+        opcode_temp = preview ? record->opcodes[first] : m_pMemory->DebugRetrieve(opcode_temp_addr);
     }
 
     for (int i = 0; i < 5; i++)
-        bytes.push_back(m_pMemory->DebugRetrieve(opcode_temp_addr + i));
+    {
+        if (preview)
+            bytes.push_back(first + i < (int)sizeof(record->opcodes) ? record->opcodes[first + i] : 0);
+        else
+            bytes.push_back(m_pMemory->DebugRetrieve(opcode_temp_addr + i));
+    }
 
     u8 opcode = bytes[first];
     stOPCodeInfo info;
@@ -687,6 +694,12 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
     else
         record->size = info.size + (first > 1 ? (first - 1) : 0);
 
+    if (preview && record->size > (int)sizeof(record->opcodes))
+    {
+        record->size = 0;
+        return;
+    }
+
     int pos = 0;
     for (int i = 0; i < (int)bytes.size(); i++)
     {
@@ -704,7 +717,8 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
     }
     record->bytes[pos] = 0;
 
-    InvalidateOverlappingRecords(address, (u8)record->size);
+    if (!preview)
+        InvalidateOverlappingRecords(address, (u8)record->size);
 
     int name_first = first + (prefixed ? 1 : 0);
     const char* format = info.name[m_disassembler_syntax];
@@ -815,7 +829,7 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
         snprintf(record->auto_symbol, 64, k_irq_auto_symbol_format[record->irq], record->bank, address);
     }
 
-    if (record->jump)
+    if (!preview && record->jump)
     {
         GS_Disassembler_Record* target = m_pMemory->GetOrCreateDisassemblerRecord(record->jump_address);
         if (IsValidPointer(target))
@@ -848,6 +862,7 @@ void Processor::PopulateDisassemblerRecord(GS_Disassembler_Record* record, u16 a
 #else
     UNUSED(record);
     UNUSED(address);
+    UNUSED(preview);
 #endif
 }
 
