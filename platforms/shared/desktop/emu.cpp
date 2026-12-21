@@ -151,6 +151,8 @@ bool emu_init(bool host_audio)
     emu_frame_counter = 0;
     emu_video_frame_counter = 0;
     emu_debug_tile_palette = 0;
+    emu_debug_tile_color_mode = true;
+    emu_debug_sprite_patterns_16 = true;
 
     mcp_manager = new McpManager();
     mcp_manager->Init(gearsystem);
@@ -1611,37 +1613,67 @@ static void update_debug_tile_buffer_smsgg(void)
     }
 }
 
+int emu_get_sg1000_pattern_table_address(int section)
+{
+    Video* video = gearsystem->GetVideo();
+    u8* regs = video->GetRegisters();
+    bool graphics_ii = video->GetTMS9918Mode() == 2;
+
+    if (graphics_ii && (section == 3))
+        return (regs[6] & 0x07) << 11;
+
+    int base = (regs[4] & (graphics_ii ? 0x04 : 0x07)) << 11;
+    return (base + section * 0x800) & 0x3FFF;
+}
+
 static void update_debug_tile_buffer_sg1000(void)
 {
     Video* video = gearsystem->GetVideo();
     u8* vram = video->GetVRAM();
     u8* regs = video->GetRegisters();
-    int mode = video->GetTMS9918Mode();
+    bool graphics_ii = video->GetTMS9918Mode() == 2;
+    int color_table_addr = (regs[3] & 0x80) << 6;
+    int backdrop_color = regs[7] & 0x0F;
+    if (backdrop_color == 0)
+        backdrop_color = 1;
 
-    int pattern_table_addr = (regs[4] & ((mode == 2) ? 0x04 : 0x07)) << 11;
-    
-    for (int y = 0; y < 256; y++)
+    for (int section = 0; section < 4; section++)
     {
-        int width_y = (y * 256);
-        int tile_y = y / 8;
-        int offset_y = y & 0x7;
+        int pattern_table_addr = emu_get_sg1000_pattern_table_address(section);
+        bool color = graphics_ii && (section < 3) && emu_debug_tile_color_mode;
+        bool sprites_16 = graphics_ii && (section == 3) && emu_debug_sprite_patterns_16;
 
-        for (int x = 0; x < 256; x++)
+        for (int tile = 0; tile < 256; tile++)
         {
-            int tile_x = x / 8;
-            int offset_x = 7 - (x & 0x7);
-            int pixel = width_y + x;
+            int x = (tile % 32) * 8;
+            int y = (tile / 32) * 8;
+            if (sprites_16)
+            {
+                x = ((tile / 4) % 16) * 16 + ((tile >> 1) & 1) * 8;
+                y = (tile / 64) * 16 + (tile & 1) * 8;
+            }
 
-            int tile_number = (tile_y * 32) + tile_x;
+            for (int line = 0; line < 8; line++)
+            {
+                int offset = tile * 8 + line;
+                u8 pattern = vram[pattern_table_addr + offset];
+                int fg_color = 15;
+                int bg_color = 0;
+                if (color)
+                {
+                    u8 colors = vram[color_table_addr + section * 0x800 + offset];
+                    fg_color = colors >> 4;
+                    bg_color = colors & 0x0F;
+                    if (fg_color == 0)
+                        fg_color = backdrop_color;
+                    if (bg_color == 0)
+                        bg_color = backdrop_color;
+                }
 
-            int tile_data_addr = pattern_table_addr + (tile_number * 8) + (1 * offset_y);
-            bool color = IsSetBit(vram[tile_data_addr], offset_x);
-
-            u16 black = 0;
-
-            u16 white = 15;
-
-            debug_tile_buffer[pixel] = color ? white : black;
+                int pixel = (section * 64 + y + line) * 256 + x;
+                for (int bit = 0; bit < 8; bit++)
+                    debug_tile_buffer[pixel + bit] = IsSetBit(pattern, 7 - bit) ? fg_color : bg_color;
+            }
         }
     }
 }
