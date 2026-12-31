@@ -309,7 +309,7 @@ void emu_update(void)
         debug_run.stop_on_run_to_breakpoint = true;
         debug_run.stop_on_irq = emu_debug_irq_breakpoints && (emu_debug_halt_step_frames_pending == 0);
 
-        bool executed = (emu_debug_command != Debug_Command_None);
+        bool executed = (emu_debug_command != Debug_Command_None) && !gearsystem->IsPaused();
 
         if (executed)
         {
@@ -322,7 +322,7 @@ void emu_update(void)
                 frame_completed = true;
         }
 
-        if (breakpoint_hit || emu_debug_command == Debug_Command_StepFrame || emu_debug_command == Debug_Command_Step)
+        if (executed && (breakpoint_hit || emu_debug_command == Debug_Command_StepFrame || emu_debug_command == Debug_Command_Step))
         {
             emu_debug_pc_changed = true;
 
@@ -330,7 +330,7 @@ void emu_update(void)
                 gearsystem->GetProcessor()->DisassembleAhead(config_debug.dis_look_ahead_count);
         }
 
-        if (emu_debug_halt_step_frames_pending > 0)
+        if (executed && emu_debug_halt_step_frames_pending > 0)
         {
             if (breakpoint_hit)
                 emu_debug_halt_step_frames_pending = 0;
@@ -352,7 +352,7 @@ void emu_update(void)
         if (breakpoint_hit)
             emu_debug_command = Debug_Command_None;
 
-        if (emu_debug_command == Debug_Command_StepFrame && emu_debug_step_frames_pending > 0)
+        if (executed && emu_debug_command == Debug_Command_StepFrame && emu_debug_step_frames_pending > 0)
         {
             emu_debug_step_frames_pending--;
             if (emu_debug_step_frames_pending > 0)
@@ -360,7 +360,7 @@ void emu_update(void)
             else
                 emu_debug_command = Debug_Command_None;
         }
-        else if (emu_debug_command != Debug_Command_Continue)
+        else if (executed && emu_debug_command != Debug_Command_Continue)
             emu_debug_command = Debug_Command_None;
 
         update_debug();
