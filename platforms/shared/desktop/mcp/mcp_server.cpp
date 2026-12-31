@@ -1242,7 +1242,7 @@ json McpServer::BuildToolList()
             {"properties", {
                 {"sprite_index", {
                     {"type", "integer"},
-                    {"description", "Sprite index 0-63."}
+                    {"description", "Sprite index 0-63, 0-31 in SG-1000 modes."}
                 }},
                 {"checkerboard", {
                     {"type", "boolean"},

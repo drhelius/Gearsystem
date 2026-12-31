@@ -1120,7 +1120,7 @@ int emu_get_sprite_count(void)
     return gearsystem->GetVideo()->IsSG1000Mode() ? 32 : 64;
 }
 
-static void get_sprite_size(int* width, int* height)
+void emu_get_sprite_size(int* width, int* height)
 {
     Video* video = gearsystem->GetVideo();
     u8* regs = video->GetRegisters();
@@ -1150,7 +1150,7 @@ int emu_get_sprite_png(int sprite_index, bool checkerboard, unsigned char** out_
     update_debug_sprites();
 
     int width, height;
-    get_sprite_size(&width, &height);
+    emu_get_sprite_size(&width, &height);
 
     u8* buffer = emu_debug_sprite_buffers[sprite_index];
 
@@ -1176,10 +1176,13 @@ bool emu_save_sprite(const char* file_path, int index, bool checkerboard)
     if (!gearsystem->GetCartridge()->IsReady())
         return false;
 
+    if (index < 0 || index >= emu_get_sprite_count())
+        return false;
+
     update_debug_sprites();
 
     int width, height;
-    get_sprite_size(&width, &height);
+    emu_get_sprite_size(&width, &height);
 
     u8* buffer = emu_debug_sprite_buffers[index];
     u8 checker_buffer[16 * 16 * 4];

@@ -2002,8 +2002,9 @@ json DebugAdapter::ListSprites()
     u8* regs = video->GetRegisters();
 
     bool isSG1000 = video->IsSG1000Mode();
-    bool sprite_8x16 = (regs[1] & 0x02) != 0;
-    int sprite_height = sprite_8x16 ? 16 : 8;
+    int sprite_width, sprite_height;
+    emu_get_sprite_size(&sprite_width, &sprite_height);
+    std::string sprite_size = std::to_string(sprite_width) + "x" + std::to_string(sprite_height);
 
     json sprites = json::array();
 
@@ -2026,7 +2027,7 @@ json DebugAdapter::ListSprites()
             sprite_info["pattern"] = (int)pattern;
             sprite_info["color"] = (int)(color_ec & 0x0F);
             sprite_info["early_clock"] = (color_ec & 0x80) != 0;
-            sprite_info["size"] = std::string("8x") + std::to_string(sprite_height);
+            sprite_info["size"] = sprite_size;
 
             sprites.push_back(sprite_info);
         }
@@ -2048,7 +2049,7 @@ json DebugAdapter::ListSprites()
             sprite_info["x"] = (int)x;
             sprite_info["y"] = (int)y + 1;
             sprite_info["pattern"] = (int)pattern;
-            sprite_info["size"] = std::string("8x") + std::to_string(sprite_height);
+            sprite_info["size"] = sprite_size;
 
             sprites.push_back(sprite_info);
         }
@@ -2069,9 +2070,11 @@ json DebugAdapter::GetSpriteImage(int sprite_index, bool checkerboard)
         return result;
     }
 
-    if (sprite_index < 0 || sprite_index > 63)
+    int sprite_count = emu_get_sprite_count();
+
+    if (sprite_index < 0 || sprite_index >= sprite_count)
     {
-        result["error"] = "Invalid sprite index (must be 0-63)";
+        result["error"] = "Invalid sprite index (must be 0-" + std::to_string(sprite_count - 1) + ")";
         return result;
     }
 
@@ -2084,11 +2087,8 @@ json DebugAdapter::GetSpriteImage(int sprite_index, bool checkerboard)
         return result;
     }
 
-    Video* video = m_core->GetVideo();
-    u8* regs = video->GetRegisters();
-    bool sprite_8x16 = (regs[1] & 0x02) != 0;
-    int width = 8;
-    int height = sprite_8x16 ? 16 : 8;
+    int width, height;
+    emu_get_sprite_size(&width, &height);
 
     std::string base64_png = base64_encode(png_buffer, png_size);
     free(png_buffer);
