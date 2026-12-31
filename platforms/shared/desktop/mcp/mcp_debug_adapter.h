@@ -77,6 +77,7 @@ public:
     // Execution control
     void Pause();
     void Resume();
+    json PauseEmulation(const json& paused);
     void StepInto();
     void StepOver();
     void StepOut();
