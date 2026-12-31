@@ -1243,6 +1243,10 @@ json McpServer::BuildToolList()
                 {"sprite_index", {
                     {"type", "integer"},
                     {"description", "Sprite index 0-63."}
+                }},
+                {"checkerboard", {
+                    {"type", "boolean"},
+                    {"description", "Draw a checkerboard behind transparent pixels instead of exporting alpha. Default false."}
                 }}
             }},
             {"required", json::array({"sprite_index"})}
@@ -2661,7 +2665,8 @@ json McpServer::ExecuteCommand(const std::string& toolName, const json& argument
     else if (normalizedTool == "get_sprite_image")
     {
         int sprite_index = arguments.value("sprite_index", 0);
-        return m_debugAdapter.GetSpriteImage(sprite_index);
+        bool checkerboard = arguments.value("checkerboard", false);
+        return m_debugAdapter.GetSpriteImage(sprite_index, checkerboard);
     }
     // Disassembler operations
     else if (normalizedTool == "debug_run_to_cursor")

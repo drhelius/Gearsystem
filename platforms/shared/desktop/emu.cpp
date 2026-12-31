@@ -79,6 +79,7 @@ static const int kDebugHaltStepMaxFrames = 4;
 u16* debug_background_buffer;
 u16* debug_tile_buffer;
 u16* debug_sprite_buffers[64];
+static bool debug_sprite_opaque[64][16 * 16];
 
 static void save_ram(void);
 static void load_ram(void);
@@ -100,6 +101,7 @@ static void update_debug_sprite_buffers_smsgg(void);
 static void update_debug_background_buffer_sg1000(void);
 static void update_debug_tile_buffer_sg1000(void);
 static void update_debug_sprite_buffers_sg1000(void);
+static void draw_sprite_checkerboard(const u8* source, u8* destination, int width, int height, int cell_size);
 static void debug_step_instruction(void);
 static void get_video_recording_size(const GS_RuntimeInfo& runtime, int* width, int* height);
 static void reset_rewind_timing(void);
@@ -1132,7 +1134,7 @@ static void get_sprite_size(int* width, int* height)
     }
 }
 
-int emu_get_sprite_png(int sprite_index, unsigned char** out_buffer)
+int emu_get_sprite_png(int sprite_index, bool checkerboard, unsigned char** out_buffer)
 {
     if (!gearsystem->GetCartridge()->IsReady())
         return 0;
@@ -1140,7 +1142,7 @@ int emu_get_sprite_png(int sprite_index, unsigned char** out_buffer)
     if (sprite_index < 0 || sprite_index > 63)
         return 0;
 
-    update_debug();
+    update_debug_sprites();
 
     int width, height;
     get_sprite_size(&width, &height);
@@ -1150,13 +1152,21 @@ int emu_get_sprite_png(int sprite_index, unsigned char** out_buffer)
     if (!buffer)
         return 0;
 
+    u8 checker_buffer[16 * 16 * 4];
+
+    if (checkerboard)
+    {
+        draw_sprite_checkerboard(buffer, checker_buffer, 16, 16, EMU_DEBUG_CHECKER_SIZE(width));
+        buffer = checker_buffer;
+    }
+
     int len = 0;
     *out_buffer = stbi_write_png_to_mem(buffer, 16 * 4, width, height, 4, &len);
 
     return len;
 }
 
-bool emu_save_sprite(const char* file_path, int index)
+bool emu_save_sprite(const char* file_path, int index, bool checkerboard)
 {
     if (!gearsystem->GetCartridge()->IsReady())
         return false;
@@ -1167,6 +1177,13 @@ bool emu_save_sprite(const char* file_path, int index)
     get_sprite_size(&width, &height);
 
     u8* buffer = emu_debug_sprite_buffers[index];
+    u8 checker_buffer[16 * 16 * 4];
+
+    if (checkerboard)
+    {
+        draw_sprite_checkerboard(buffer, checker_buffer, 16, 16, EMU_DEBUG_CHECKER_SIZE(width));
+        buffer = checker_buffer;
+    }
 
     if (!stbi_write_png(file_path, width, height, 4, buffer, 16 * 4))
         return false;
@@ -1444,6 +1461,12 @@ static void update_debug_sprites(void)
     for (int s = 0; s < 64; s++)
     {
         video->Render32bit(debug_sprite_buffers[s], emu_debug_sprite_buffers[s], GS_PIXEL_RGBA8888, 16 * 16);
+
+        for (int i = 0; i < (16 * 16); i++)
+        {
+            if (!debug_sprite_opaque[s][i])
+                memset(&emu_debug_sprite_buffers[s][i << 2], 0, 4);
+        }
     }
 }
 
@@ -1713,6 +1736,7 @@ static void update_debug_sprite_buffers_smsgg(void)
             int color_index = ((vram[line_addr] >> pixel_x) & 1) | (((vram[line_addr + 1] >> pixel_x) & 1) << 1) | (((vram[line_addr + 2] >> pixel_x) & 1) << 2) | (((vram[line_addr + 3] >> pixel_x) & 1) << 3);
 
             debug_sprite_buffers[s][pixel + padding] = video->ColorFromPalette(color_index + 16);
+            debug_sprite_opaque[s][pixel + padding] = (color_index != 0);
         }
     }
 }
@@ -1756,7 +1780,29 @@ static void update_debug_sprite_buffers_sg1000(void)
                     sprite_pixel = IsSetBit(vram[sprite_line_addr + 16], 15 - pixel_x);
 
                 debug_sprite_buffers[s][pixel] = sprite_pixel ? sprite_color : 0;
+                debug_sprite_opaque[s][pixel] = sprite_pixel && (sprite_color != 0);
             }
+        }
+    }
+}
+
+static void draw_sprite_checkerboard(const u8* source, u8* destination, int width, int height, int cell_size)
+{
+    for (int y = 0; y < height; y++)
+    {
+        for (int x = 0; x < width; x++)
+        {
+            int index = ((y * width) + x) << 2;
+
+            if (source[index + 3] != 0)
+            {
+                memcpy(destination + index, source + index, 4);
+                continue;
+            }
+
+            bool dark = (((x / cell_size) + (y / cell_size)) & 1) != 0;
+            memset(destination + index, dark ? EMU_DEBUG_CHECKER_DARK : EMU_DEBUG_CHECKER_LIGHT, 3);
+            destination[index + 3] = 255;
         }
     }
 }
