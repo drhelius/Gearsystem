@@ -264,7 +264,7 @@ void gui_action_save_all_sprites(const char* folder_path)
 
     bool saved = true;
 
-    for (int i = 0; i < 64; i++)
+    for (int i = 0; i < emu_get_sprite_count(); i++)
     {
         char file_path[512];
         snprintf(file_path, sizeof(file_path), "%s/sprite_id%02d.png", folder_path, i);

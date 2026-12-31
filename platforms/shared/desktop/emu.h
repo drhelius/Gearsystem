@@ -140,6 +140,7 @@ EXTERN void emu_video_no_sprite_limit(bool enabled);
 EXTERN void emu_disable_ym2413(bool disable);
 EXTERN bool emu_save_screenshot(const char* file_path);
 EXTERN int emu_get_screenshot_png(unsigned char** out_buffer);
+EXTERN int emu_get_sprite_count(void);
 EXTERN int emu_get_sprite_png(int sprite_index, bool checkerboard, unsigned char** out_buffer);
 EXTERN bool emu_save_sprite(const char* file_path, int index, bool checkerboard);
 EXTERN bool emu_save_background(const char* file_path);

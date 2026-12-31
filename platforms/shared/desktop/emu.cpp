@@ -1115,6 +1115,11 @@ int emu_get_screenshot_png(unsigned char** out_buffer)
     return len;
 }
 
+int emu_get_sprite_count(void)
+{
+    return gearsystem->GetVideo()->IsSG1000Mode() ? 32 : 64;
+}
+
 static void get_sprite_size(int* width, int* height)
 {
     Video* video = gearsystem->GetVideo();
@@ -1139,7 +1144,7 @@ int emu_get_sprite_png(int sprite_index, bool checkerboard, unsigned char** out_
     if (!gearsystem->GetCartridge()->IsReady())
         return 0;
 
-    if (sprite_index < 0 || sprite_index > 63)
+    if (sprite_index < 0 || sprite_index >= emu_get_sprite_count())
         return 0;
 
     update_debug_sprites();
@@ -1452,6 +1457,11 @@ static void update_debug_tiles(void)
 
 static void update_debug_sprites(void)
 {
+    for (int s = 0; s < 64; s++)
+        memset(debug_sprite_buffers[s], 0, 16 * 16 * sizeof(u16));
+
+    memset(debug_sprite_opaque, 0, sizeof(debug_sprite_opaque));
+
     if (gearsystem->GetVideo()->IsSG1000Mode())
         update_debug_sprite_buffers_sg1000();
     else
@@ -1714,6 +1724,7 @@ static void update_debug_sprite_buffers_smsgg(void)
     u16 sprite_table_address = (regs[5] << 7) & 0x3F00;
     u16 sprite_table_address_2 = sprite_table_address + 0x80;
     u16 sprite_tiles_address = (regs[6] << 11) & 0x2000;
+    int sprite_height = sprites_16 ? 16 : 8;
 
     for (int s = 0; s < 64; s++)
     {
@@ -1723,7 +1734,7 @@ static void update_debug_sprite_buffers_smsgg(void)
         int tile_addr = sprite_tiles_address + (tile << 5);
 
         int padding = 0;
-        for (int pixel = 0; pixel < (8 * 16); pixel++)
+        for (int pixel = 0; pixel < (8 * sprite_height); pixel++)
         {
             if ((pixel != 0) && (pixel % 8 == 0))
                 padding += 8;
@@ -1754,7 +1765,7 @@ static void update_debug_sprite_buffers_sg1000(void)
     u16 sprite_attribute_addr = (regs[5] & 0x7F) << 7;
     u16 sprite_pattern_addr = (regs[6] & 0x07) << 11;
 
-    for (int s = 0; s < 64; s++)
+    for (int s = 0; s < 32; s++)
     {
         int sprite_attribute_offset = sprite_attribute_addr + (s << 2);
         int sprite_color = vram[sprite_attribute_offset + 3] & 0x0F;

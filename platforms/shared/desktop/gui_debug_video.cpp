@@ -528,6 +528,10 @@ void gui_debug_window_vram_sprites(void)
     bool isGG = core->GetCartridge()->IsGameGear() && !core->GetCartridge()->IsGameGearInSMSMode();
     bool isSG1000 = video->IsSG1000Mode();
     bool sprites_16 = IsSetBit(regs[1], 1);
+    int sprite_count = emu_get_sprite_count();
+
+    if (selected_sprite >= sprite_count)
+        selected_sprite = -1;
 
     float width = 0.0f;
     float height = 0.0f;
@@ -558,7 +562,7 @@ void gui_debug_window_vram_sprites(void)
 
     int hovered_sprite = -1;
 
-    for (int s = 0; s < 64; s++)
+    for (int s = 0; s < sprite_count; s++)
     {
         spr_pos[s] = ImGui::GetCursorScreenPos();
 
