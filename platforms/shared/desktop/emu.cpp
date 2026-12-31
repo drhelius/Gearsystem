@@ -831,6 +831,7 @@ void emu_debug_state_restored(void)
 void emu_debug_step_over(void)
 {
     emu_debug_step_frames_pending = 0;
+    emu_debug_halt_step_frames_pending = 0;
     Processor* processor = emu_get_core()->GetProcessor();
     Processor::ProcessorState* proc_state = processor->GetState();
     Memory* memory = emu_get_core()->GetMemory();
@@ -860,6 +861,7 @@ void emu_debug_step_into(void)
 void emu_debug_step_out(void)
 {
     emu_debug_step_frames_pending = 0;
+    emu_debug_halt_step_frames_pending = 0;
     Processor* processor = emu_get_core()->GetProcessor();
     std::stack<Processor::GS_CallStackEntry>* call_stack = processor->GetDisassemblerCallStack();
 
@@ -890,6 +892,7 @@ void emu_debug_step_frames(int frames)
         frames = 1;
 
     gearsystem->Pause(false);
+    emu_debug_halt_step_frames_pending = 0;
     emu_debug_step_frames_pending += frames;
     emu_debug_command = Debug_Command_StepFrame;
 }
@@ -898,6 +901,7 @@ void emu_debug_break(void)
 {
     gearsystem->Pause(false);
     emu_debug_step_frames_pending = 0;
+    emu_debug_halt_step_frames_pending = 0;
     if (emu_debug_command == Debug_Command_Continue || emu_debug_command == Debug_Command_StepFrame)
     {
         emu_debug_command = Debug_Command_Step;
