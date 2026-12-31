@@ -567,6 +567,7 @@ MemoryAreaInfo DebugAdapter::GetMemoryAreaInfo(int area)
     Cartridge* cart = m_core->GetCartridge();
     Video* video = m_core->GetVideo();
     MemoryRule* rule = memory->GetCurrentRule();
+    bool codemasters_ram = cart->GetType() == Cartridge::CartridgeCodemastersMapper && IsValidPointer(rule->GetRamBanks());
 
     switch (area)
     {
@@ -577,7 +578,7 @@ MemoryAreaInfo DebugAdapter::GetMemoryAreaInfo(int area)
             break;
         case MEMORY_EDITOR_ROM0_SEGA:
             info.name = "ROM0";
-            if (IsValidPointer(rule->GetPage(0)))
+            if (!rule->Has8kBanks() && IsValidPointer(rule->GetPage(0)))
             {
                 info.data = rule->GetPage(0) + 0x400;
                 info.size = 0x4000 - 0x400;
@@ -601,12 +602,12 @@ MemoryAreaInfo DebugAdapter::GetMemoryAreaInfo(int area)
         case MEMORY_EDITOR_EXT_RAM:
             info.name = "EXT RAM";
             info.data = rule->GetRamBanks();
-            info.size = IsValidPointer(rule->GetRamBanks()) ? 0x2000 : 0;
+            info.size = IsValidPointer(info.data) ? (u32)MIN(rule->GetCartRamSize(), (size_t)0x2000) : 0;
             break;
         case MEMORY_EDITOR_ROM2:
             info.name = "ROM2";
             info.data = rule->GetPage(2);
-            info.size = rule->Has8kBanks() ? 0x2000 : 0x4000;
+            info.size = (rule->Has8kBanks() || codemasters_ram) ? 0x2000 : 0x4000;
             break;
         case MEMORY_EDITOR_RAM:
             info.name = "RAM";
@@ -634,8 +635,11 @@ MemoryAreaInfo DebugAdapter::GetMemoryAreaInfo(int area)
             char label[16];
             snprintf(label, 16, "ROM%d", page);
             info.name = label;
-            info.data = rule->GetPage(page);
-            info.size = 0x2000;
+            if (rule->Has8kBanks())
+            {
+                info.data = rule->GetPage(page);
+                info.size = 0x2000;
+            }
             break;
         }
         case MEMORY_EDITOR_ROM:
